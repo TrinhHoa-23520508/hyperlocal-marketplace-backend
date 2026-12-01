@@ -22,6 +22,8 @@ public interface PenaltyRepository extends JpaRepository<Penalty, UUID> {
 
 	List<Penalty> findByTransactionIdAndKind(UUID transactionId, PenaltyKind kind);
 
+	List<Penalty> findByTransactionId(UUID transactionId);
+
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("SELECT p FROM Penalty p WHERE p.id = :id")
 	Optional<Penalty> findLockedById(@Param("id") UUID id);

@@ -3,6 +3,7 @@ package vn.edu.uit.nearby.nearby_backend.reputation.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -207,7 +208,7 @@ class ReputationRecomputeIntegrationTests extends ReputationTestSupport {
 		await().atMost(ASYNC)
 			.until(() -> jdbc.sql("SELECT seller_score FROM listings WHERE id = :id")
 				.param("id", listing)
-				.query(java.math.BigDecimal.class)
+				.query(BigDecimal.class)
 				.optional()
 				.filter(score -> score.doubleValue() > 62)
 				.isPresent());

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static vn.edu.uit.nearby.nearby_backend.reputation.domain.ReputationFixtures.NOW;
 
 import java.time.Duration;
+import java.time.Instant;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -52,7 +53,7 @@ class ReviewValuesTests {
 	@DisplayName("FR-RP-02, reading S2: the last second of day 14 is open; one second later is closed (422)")
 	void reviewWindow() {
 		ReviewWindow window = new ReviewWindow(NOW, Duration.ofDays(14));
-		java.time.Instant lastSecond = NOW.plus(Duration.ofDays(14));
+		Instant lastSecond = NOW.plus(Duration.ofDays(14));
 
 		assertThat(window.isOpenAt(lastSecond)).isTrue();
 		assertThat(window.isOpenAt(lastSecond.plusSeconds(1))).isFalse();
