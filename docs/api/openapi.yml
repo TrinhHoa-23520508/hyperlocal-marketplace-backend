@@ -13,16 +13,36 @@ security:
 tags:
 - name: Consents
   description: Consent per purpose and marketing pushes (FR-ID-15)
+- name: Reviews
+  description: "Review the partner, public reviews, trust panel (FR-RP; A26, A11,\
+    \ A31)"
+- name: Listings
+  description: "Post and manage listings, listing detail (FR-LS-01..14, FR-DC-08;\
+    \ A10, A12, A14)"
+- name: Admin finance
+  description: "Payments, failed refunds, manual payout batches (FR-AD-09; W08)"
+- name: Favorites
+  description: "Saved listings (FR-LS-12; A10, A15)"
+- name: Account security
+  description: "The current user's password, optional email address and account deletion"
+- name: Areas
+  description: "GPS-verified activity areas (FR-AR-01..09; screens A27, A28)"
+- name: Trading gate
+  description: "Conditions to post listings, chat and make offers (FR-ID-20)"
+- name: Devices
+  description: "Register the FCM token of the app installation for push (FR-NT-02,\
+    \ FR-ID-03)"
+- name: "Admin: users"
+  description: "Find accounts, suspend, ban and lift sanctions (FR-ID-19, UC-AD-04)"
 - name: Profile
   description: The current user's profile and avatar (FR-ID-03)
 - name: Discovery
   description: "Nearby feed, search, map and categories (FR-DC-01..07; A06-A09, A11)"
+- name: Payment callbacks
+  description: "Provider IPN callbacks (FR-PM-05); for the providers, not the app"
 - name: Notification settings
   description: "Unread badges (FR-NT-06) and push preferences (FR-NT-03, UC-NT-02;\
     \ A30)"
-- name: Listings
-  description: "Post and manage listings, listing detail (FR-LS-01..14, FR-DC-08;\
-    \ A10, A12, A14)"
 - name: Transactions
   description: "Offers, reservations, sale marking, confirmations, cancellation, history\
     \ (FR-TX; A20-A22)"
@@ -32,31 +52,23 @@ tags:
 - name: Authentication
   description: "Phone registration with SMS codes, login, tokens, password reset and\
     \ email verification"
-- name: Favorites
-  description: "Saved listings (FR-LS-12; A10, A15)"
-- name: Account security
-  description: "The current user's password, optional email address and account deletion"
+- name: Payout account
+  description: The seller's bank account for VietQR and payouts (FR-PM-02; A24)
+- name: Payments
+  description: "Payment method, VietQR, Safe Payment, history and receipts (FR-PM;\
+    \ A22-A25)"
 - name: Appointments
   description: "Confirm, decline, reschedule, cancel a meeting; no-show (FR-TX-07,\
     \ 11)"
-- name: Areas
-  description: "GPS-verified activity areas (FR-AR-01..09; screens A27, A28)"
-- name: Trading gate
-  description: "Conditions to post listings, chat and make offers (FR-ID-20)"
 - name: Chat images
   description: "Upload the images of an IMAGE message; they are checked and re-encoded\
     \ without EXIF/GPS (FR-CH-04, UC-CH-03, UC-SY-10; A18)"
-- name: Devices
-  description: "Register the FCM token of the app installation for push (FR-NT-02,\
-    \ FR-ID-03)"
 - name: Chat
   description: "1-1 conversations about a listing (FR-CH-01..07, FR-CH-11; A10, A17,\
     \ A18). REST is the source of truth; the same send and read also work over STOMP,\
     \ which only pushes"
 - name: Blocks
   description: Block and unblock other users (FR-ID-14)
-- name: "Admin: users"
-  description: "Find accounts, suspend, ban and lift sanctions (FR-ID-19, UC-AD-04)"
 - name: Notifications
   description: "The in-app notification list (FR-NT-05, UC-NT-01; A29)"
 - name: Public profiles
@@ -154,6 +166,64 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/AccountDeletionResponse"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/users/me/payout-account:
+    get:
+      tags:
+      - Payout account
+      summary: "My current payout account, masked (A24)"
+      operationId: getPayoutAccount
+      responses:
+        "200":
+          description: The account
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PayoutAccount"
+        "204":
+          description: No payout account yet
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PayoutAccount"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+    put:
+      tags:
+      - Payout account
+      summary: Save or change my payout account; needs the password; payouts wait
+        24 h after a change (UC-PM-02)
+      operationId: savePayoutAccount
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SavePayoutAccountRequest"
+        required: true
+      responses:
+        "400":
+          description: "CURRENT_PASSWORD_INVALID | INVALID_BANK: bankBin | INVALID_ACCOUNT_NUMBER\
+            \ | VALIDATION_FAILED: accountHolderName | VALIDATION_FAILED: errors lists\
+            \ each invalid field"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "503":
+          description: "PAYOUT_ACCOUNT_UNAVAILABLE: server without its account key"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
         "401":
           description: "UNAUTHENTICATED: missing or expired token"
           content:
@@ -456,6 +526,66 @@ paths:
       responses:
         "204":
           description: No Content
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/transactions/{transactionId}/payment-method:
+    put:
+      tags:
+      - Payments
+      summary: "Choose CASH, BANK_TRANSFER_QR or SAFE_PAYMENT; voids an issued QR\
+        \ (UC-PM-01, FR-PM-01)"
+      operationId: choosePaymentMethod
+      parameters:
+      - name: transactionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChoosePaymentMethodRequest"
+        required: true
+      responses:
+        "403":
+          description: "ACCESS_DENIED: not the buyer"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: TRANSACTION_NOT_FOUND
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: "TRANSACTION_NOT_ACCEPTED | VERSION_CONFLICT: currentVersion\
+            \ | PAYMENT_ALREADY_INITIATED: a Safe Payment is PENDING or held, paymentId\
+            \ | PAYMENT_METHOD_UNAVAILABLE: reason (FREE_ITEM, SELLER_HAS_NO_PAYOUT_ACCOUNT,\
+            \ NO_PROVIDER_AVAILABLE)"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: "SAFE_PAYMENT_LIMIT: price outside 10 000-50 000 000 VND"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "400":
+          description: "VALIDATION_FAILED: errors lists each invalid field"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
         "401":
           description: "UNAUTHENTICATED: missing or expired token"
           content:
@@ -993,6 +1123,77 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+  /api/v1/transactions/{transactionId}/reviews:
+    post:
+      tags:
+      - Reviews
+      summary: "Review the partner of a COMPLETED transaction within 14 days (UC-RV-01,\
+        \ FR-RP-02..04)"
+      operationId: submitReview
+      parameters:
+      - name: transactionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        description: UUID; resending the same key and body returns the stored response
+        required: true
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubmitReviewRequest"
+        required: true
+      responses:
+        "201":
+          description: PENDING until the partner reviews or 3 days pass; PUBLISHED
+            at once when the partner already reviewed (A1)
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/MyReviewView"
+        "400":
+          description: "VALIDATION_FAILED: stars outside 1-5, comment over 500 | IDEMPOTENCY_KEY_REQUIRED\
+            \ | VALIDATION_FAILED: errors lists each invalid field"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "403":
+          description: "ACCESS_DENIED: account not ACTIVE"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: "TRANSACTION_NOT_FOUND: unknown or not a party (E4)"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: "REVIEW_EXISTS: reviewId of the existing one (E2) | TX_STATE_CONFLICT:\
+            \ not COMPLETED (E3) | IDEMPOTENCY_CONFLICT"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: "REVIEW_WINDOW_CLOSED: closesAt (E1) | VALIDATION_FAILED: errors[tagCodes],\
+            \ a tag outside the star band, the partner's role or inactive (E5)"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
   /api/v1/transactions/{transactionId}/reject:
     post:
       tags:
@@ -1034,6 +1235,131 @@ paths:
                 $ref: "#/components/schemas/Problem"
         "400":
           description: "VALIDATION_FAILED: errors lists each invalid field"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/transactions/{transactionId}/payments/vietqr:
+    post:
+      tags:
+      - Payments
+      summary: "Issue a dynamic VietQR to the seller's account with memo HL-<code>\
+        \ (UC-PM-03, FR-PM-03)"
+      operationId: issueVietQr
+      parameters:
+      - name: transactionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        description: UUID; resending the same key and body returns the stored response
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "201":
+          description: QR_ISSUED; Location points to the payment
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/VietQrIssuedResponse"
+        "403":
+          description: "ACCESS_DENIED: not the buyer"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: TRANSACTION_NOT_FOUND
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: "TRANSACTION_NOT_ACCEPTED | PAYMENT_ALREADY_INITIATED: paymentId\
+            \ | PAYMENT_METHOD_UNAVAILABLE: reason METHOD_NOT_CHOSEN or SELLER_HAS_NO_PAYOUT_ACCOUNT"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "503":
+          description: "PAYOUT_ACCOUNT_UNAVAILABLE: server without its account key"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/transactions/{transactionId}/payments/safe:
+    post:
+      tags:
+      - Payments
+      summary: "Start a Safe Payment of price + 2 % at the provider; open paymentUrl\
+        \ (UC-PM-05, FR-PM-04)"
+      operationId: startSafePayment
+      parameters:
+      - name: transactionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        description: UUID; resending the same key and body returns the stored response
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "201":
+          description: PENDING for 15 minutes; Location points to the payment
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/SafePaymentStartedResponse"
+        "403":
+          description: "ACCESS_DENIED: not the buyer"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: TRANSACTION_NOT_FOUND
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: "TRANSACTION_NOT_ACCEPTED | PAYMENT_ALREADY_INITIATED: paymentId,\
+            \ use its link | PAYMENT_METHOD_UNAVAILABLE: reason METHOD_NOT_CHOSEN\
+            \ or NO_PROVIDER_AVAILABLE"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: "SAFE_PAYMENT_LIMIT: minVnd, maxVnd"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "503":
+          description: "GATEWAY_UNAVAILABLE: try later, or pay in cash or by VietQR"
           content:
             application/problem+json:
               schema:
@@ -1514,6 +1840,97 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+  /api/v1/payments/{paymentId}/confirm-received:
+    post:
+      tags:
+      - Payments
+      summary: "The seller confirms the VietQR transfer arrived: CONFIRMED_BY_SELLER\
+        \ (UC-PM-04)"
+      operationId: confirmTransferReceived
+      parameters:
+      - name: paymentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "403":
+          description: "ACCESS_DENIED: not the seller"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: "PAYMENT_NOT_FOUND: unknown or not the caller's"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: "PAYMENT_STATUS_CONFLICT: status, the QR is not QR_ISSUED"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/payments/webhooks/{provider}:
+    get:
+      tags:
+      - Payment callbacks
+      summary: Provider callback sent as GET with signed query parameters (VNPAY IPN)
+      operationId: receivePaymentCallbackGet
+      parameters:
+      - name: provider
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: "The provider's reply, e.g. {\"RspCode\":\"00\"}"
+          content:
+            '*/*':
+              schema:
+                type: string
+        "404":
+          description: PAYMENT_PROVIDER_UNKNOWN
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+      security: []
+    post:
+      tags:
+      - Payment callbacks
+      summary: Provider callback sent as POST with a signed body (SANDBOX and later
+        providers)
+      operationId: receivePaymentCallbackPost
+      parameters:
+      - name: provider
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: The provider's reply
+          content:
+            '*/*':
+              schema:
+                type: string
+        "404":
+          description: PAYMENT_PROVIDER_UNKNOWN
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+      security: []
   /api/v1/notifications/{notificationId}/read:
     post:
       tags:
@@ -3032,6 +3449,159 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+  /api/v1/admin/refunds/{refundId}/retry:
+    post:
+      tags:
+      - Admin finance
+      summary: Start a REFUND_FAILED refund again with a full set of attempts
+      operationId: adminRetryRefund
+      parameters:
+      - name: refundId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        description: UUID; resending the same key and body returns the stored response
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "404":
+          description: REFUND_NOT_FOUND
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: "PAYMENT_STATUS_CONFLICT: the refund is not REFUND_FAILED"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/admin/payouts/{payoutId}/mark-failed:
+    post:
+      tags:
+      - Admin finance
+      summary: "The bank refused one payout: FAILED; it is retried once the seller\
+        \ saves an account"
+      operationId: adminMarkPayoutFailed
+      parameters:
+      - name: payoutId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        description: UUID; resending the same key and body returns the stored response
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MarkPayoutFailedRequest"
+        required: true
+      responses:
+        "204":
+          description: Marked failed
+        "404":
+          description: "PAYOUT_BATCH_NOT_FOUND: unknown payout"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: "PAYMENT_STATUS_CONFLICT: the payout is not PROCESSING"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "400":
+          description: "VALIDATION_FAILED: errors lists each invalid field"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/admin/payouts/batches:
+    post:
+      tags:
+      - Admin finance
+      summary: Put every due PENDING payout whose seller account is past its 24 h
+        lock into a manual batch
+      operationId: adminCreatePayoutBatch
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        description: UUID; resending the same key and body returns the stored response
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "201":
+          description: The batch (it may be empty); Location points to it
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PayoutBatch"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/admin/payouts/batches/{batchRef}/mark-paid:
+    post:
+      tags:
+      - Admin finance
+      summary: "The bank paid the batch: every PROCESSING payout becomes PAID (PayoutPaid)"
+      operationId: adminMarkPayoutBatchPaid
+      parameters:
+      - name: batchRef
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: Idempotency-Key
+        in: header
+        description: UUID; resending the same key and body returns the stored response
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "404":
+          description: PAYOUT_BATCH_NOT_FOUND
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
   /api/test/echo:
     post:
       tags:
@@ -3052,6 +3622,63 @@ paths:
               schema:
                 type: object
                 additionalProperties: {}
+        "400":
+          description: "VALIDATION_FAILED: errors lists each invalid field"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/reviews/{reviewId}:
+    patch:
+      tags:
+      - Reviews
+      summary: Edit my review while it is PENDING (FR-RP-04)
+      operationId: editReview
+      parameters:
+      - name: reviewId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EditReviewRequest"
+        required: true
+      responses:
+        "403":
+          description: "ACCESS_DENIED: account not ACTIVE"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: "REVIEW_NOT_FOUND: unknown or not the caller's"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: "INVALID_REVIEW_STATE: already published or hidden | VERSION_CONFLICT:\
+            \ currentVersion"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: "VALIDATION_FAILED: errors[tagCodes]"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
         "400":
           description: "VALIDATION_FAILED: errors lists each invalid field"
           content:
@@ -3163,6 +3790,39 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
       security: []
+  /api/v1/users/{userId}/reviews:
+    get:
+      tags:
+      - Reviews
+      summary: "A user's published reviews, newest first: stars, positive tags, comment\
+        \ (FR-RP-05, A11)"
+      operationId: listUserReviews
+      parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "400":
+          description: INVALID_CURSOR
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+      security: []
   /api/v1/users/{userId}/listings:
     get:
       tags:
@@ -3209,6 +3869,26 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/TradingGateResponse"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/users/me/reputation:
+    get:
+      tags:
+      - Reviews
+      summary: "A31 trust panel: score, tier, review and trade counts, negative feedback\
+        \ aggregated (FR-ID-12, FR-RP-05)"
+      operationId: getMyReputation
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ReputationPanelView"
         "401":
           description: "UNAUTHENTICATED: missing or expired token"
           content:
@@ -3328,6 +4008,60 @@ paths:
       summary: "One transaction with its timeline, meetings and the caller's actions\
         \ (A22)"
       operationId: getTransaction
+      parameters:
+      - name: transactionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "404":
+          description: "TRANSACTION_NOT_FOUND: unknown or not the caller's"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/transactions/{transactionId}/review:
+    get:
+      tags:
+      - Reviews
+      summary: "A26: partner, listing title, completion date, days left, my review\
+        \ and, once both are published, the partner's (UC-RV-01 steps 1-2)"
+      operationId: getReviewContext
+      parameters:
+      - name: transactionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "404":
+          description: "TRANSACTION_NOT_FOUND: unknown or not the caller's"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/transactions/{transactionId}/payment-options:
+    get:
+      tags:
+      - Payments
+      summary: "The methods the buyer may choose, with fee, total or the reason a\
+        \ method is off (UC-PM-01, A22/A23)"
+      operationId: getPaymentOptions
       parameters:
       - name: transactionId
         in: path
@@ -3489,6 +4223,95 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
       security: []
+  /api/v1/review-tags:
+    get:
+      tags:
+      - Reviews
+      summary: "Active review tags; the app shows positive ones for 4-5 stars, negative\
+        \ for 1-2, both for 3 (UC-RV-01 step 4)"
+      operationId: listReviewTags
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ReviewTagView"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/payments:
+    get:
+      tags:
+      - Payments
+      summary: "My payments as buyer or seller, newest first (UC-PM-06, A25)"
+      operationId: listPayments
+      parameters:
+      - name: role
+        in: query
+        description: PAYER (I paid) or PAYEE (I received); both when omitted
+        required: false
+        schema:
+          type: string
+          enum:
+          - PAYER
+          - PAYEE
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CursorPagePaymentHistoryItem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/payments/{paymentId}:
+    get:
+      tags:
+      - Payments
+      summary: "One receipt: amount, fee, total, method, provider, status, times,\
+        \ refund, payout (FR-PM-10)"
+      operationId: getPayment
+      parameters:
+      - name: paymentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "404":
+          description: "PAYMENT_NOT_FOUND: unknown or not the caller's"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
   /api/v1/notifications:
     get:
       tags:
@@ -3861,6 +4684,27 @@ paths:
                 items:
                   $ref: "#/components/schemas/CategoryResponse"
       security: []
+  /api/v1/banks:
+    get:
+      tags:
+      - Payout account
+      summary: NAPAS banks for the A24 picker
+      operationId: listBanks
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BankResponse"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
   /api/v1/areas/me:
     get:
       tags:
@@ -3955,6 +4799,129 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+  /api/v1/admin/refunds:
+    get:
+      tags:
+      - Admin finance
+      summary: "Refunds, newest first; status=REFUND_FAILED is the Finance task list\
+        \ (FR-PM-08)"
+      operationId: adminListRefunds
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "400":
+          description: "VALIDATION_FAILED: unknown status"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/admin/payouts/batches/{batchRef}:
+    get:
+      tags:
+      - Admin finance
+      summary: One payout batch with its masked lines
+      operationId: adminGetPayoutBatch
+      parameters:
+      - name: batchRef
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "404":
+          description: PAYOUT_BATCH_NOT_FOUND
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/admin/payouts/batches/{batchRef}/csv:
+    get:
+      tags:
+      - Admin finance
+      summary: "The batch as CSV, account numbers masked"
+      operationId: adminExportPayoutBatch
+      parameters:
+      - name: batchRef
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "404":
+          description: PAYOUT_BATCH_NOT_FOUND
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/admin/payments:
+    get:
+      tags:
+      - Admin finance
+      summary: "All payments, newest first, optionally by status (W08)"
+      operationId: adminListPayments
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "400":
+          description: "VALIDATION_FAILED: unknown status"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
   /api/test:
     get:
       tags:
@@ -4037,6 +5004,28 @@ components:
         expiresAt:
           type: string
           format: date-time
+    ProfileReputationResponse:
+      type: object
+      description: Reputation shown on a profile; 50.0 / NEW for a new user (FR-RP-01)
+      properties:
+        score:
+          type: number
+          description: "R, 0-100, one decimal"
+          example: 62.5
+        tier:
+          type: string
+          description: NEW | CAUTION | STANDARD | TRUSTED | HIGHLY_TRUSTED (FR-RP-08)
+        reviewCount:
+          type: integer
+          format: int64
+          description: Published reviews about the user
+        completedCount:
+          type: integer
+          format: int64
+          description: Completed transactions as buyer or seller
+        responseRate:
+          type: number
+          description: "Always null in R1; the app shows \"—\" (FR-RP-10, R2)"
     ProfileResponse:
       type: object
       properties:
@@ -4078,6 +5067,52 @@ components:
           type: string
           format: date-time
         displayNameChangeAllowedAt:
+          type: string
+          format: date-time
+        reputation:
+          $ref: "#/components/schemas/ProfileReputationResponse"
+    SavePayoutAccountRequest:
+      type: object
+      description: "UC-PM-02 (A24): a NAPAS bank BIN from GET /banks, the account\
+        \ number (6-19 digits, spaces allowed), the holder name (accents are removed,\
+        \ upper case) and the account password"
+      properties:
+        bankBin:
+          type: string
+          maxLength: 8
+          minLength: 0
+        accountNumber:
+          type: string
+          maxLength: 40
+          minLength: 0
+        accountHolderName:
+          type: string
+          maxLength: 100
+          minLength: 0
+        password:
+          type: string
+          maxLength: 128
+          minLength: 0
+      required:
+      - accountHolderName
+      - accountNumber
+      - bankBin
+      - password
+    PayoutAccount:
+      type: object
+      properties:
+        bankBin:
+          type: string
+        bankName:
+          type: string
+        maskedAccountNumber:
+          type: string
+        accountHolderName:
+          type: string
+        payoutLockedUntil:
+          type: string
+          format: date-time
+        updatedAt:
           type: string
           format: date-time
     ChangePasswordRequest:
@@ -4244,6 +5279,77 @@ components:
           minLength: 0
       required:
       - objectKey
+    ChoosePaymentMethodRequest:
+      type: object
+      description: "UC-PM-01: the method and the transaction version the buyer saw\
+        \ (optimistic lock)"
+      properties:
+        method:
+          type: string
+          enum:
+          - CASH
+          - BANK_TRANSFER_QR
+          - SAFE_PAYMENT
+        version:
+          type: integer
+          format: int64
+          minimum: 0
+      required:
+      - method
+      - version
+    PaymentOption:
+      type: object
+      properties:
+        method:
+          type: string
+          enum:
+          - CASH
+          - BANK_TRANSFER_QR
+          - SAFE_PAYMENT
+        enabled:
+          type: boolean
+        disabledReason:
+          type: string
+        price:
+          type: integer
+          format: int64
+        fee:
+          type: integer
+          format: int64
+        total:
+          type: integer
+          format: int64
+        provider:
+          type: string
+    PaymentOptions:
+      type: object
+      properties:
+        transactionId:
+          type: string
+          format: uuid
+        transactionVersion:
+          type: integer
+          format: int64
+        chosenMethod:
+          type: string
+          enum:
+          - CASH
+          - BANK_TRANSFER_QR
+          - SAFE_PAYMENT
+        price:
+          type: integer
+          format: int64
+        methodLocked:
+          type: boolean
+        livePaymentId:
+          type: string
+          format: uuid
+        paymentStatus:
+          type: string
+        options:
+          type: array
+          items:
+            $ref: "#/components/schemas/PaymentOption"
     EditListingRequest:
       type: object
       description: "Every field but the area (UC-LS-02, A12). Send the whole form\
@@ -4769,6 +5875,77 @@ components:
           format: int64
       required:
       - version
+    SubmitReviewRequest:
+      type: object
+      properties:
+        stars:
+          type: integer
+          format: int32
+          maximum: 5
+          minimum: 1
+        tagCodes:
+          type: array
+          description: Codes from GET /review-tags; may be empty
+          items:
+            type: string
+            minLength: 1
+          maxItems: 9
+          minItems: 0
+        wouldTradeAgain:
+          type: boolean
+          description: '"Muốn giao dịch lại?"'
+        comment:
+          type: string
+          maxLength: 500
+          minLength: 0
+      required:
+      - stars
+      - wouldTradeAgain
+    MyReviewView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        transactionId:
+          type: string
+          format: uuid
+        stars:
+          type: integer
+          format: int32
+        tags:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReviewTagView"
+        wouldTradeAgain:
+          type: boolean
+        comment:
+          type: string
+        status:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        publishAt:
+          type: string
+          format: date-time
+        publishedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+    ReviewTagView:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+        polarity:
+          type: string
+        appliesTo:
+          type: string
     Reject:
       type: object
       description: UC-TX-03 reject with an optional reason
@@ -4782,6 +5959,56 @@ components:
           minLength: 0
       required:
       - version
+    VietQrIssuedResponse:
+      type: object
+      description: "UC-PM-03 (A23): render qrPayload as a QR code; the buyer's banking\
+        \ app fills the account, the amount and the memo"
+      properties:
+        paymentId:
+          type: string
+          format: uuid
+        qrPayload:
+          type: string
+          description: EMVCo/NAPAS VietQR string
+        memo:
+          type: string
+          example: HL-ABCDEFGH23
+        amount:
+          type: integer
+          format: int64
+        bankName:
+          type: string
+        bankBin:
+          type: string
+        maskedAccountNumber:
+          type: string
+          example: •••• 6789
+        accountHolderName:
+          type: string
+    SafePaymentStartedResponse:
+      type: object
+      description: "UC-PM-05 (A23): open paymentUrl in a browser or web view before\
+        \ expiresAt; the result arrives by notification or GET /payments/{paymentId}"
+      properties:
+        paymentId:
+          type: string
+          format: uuid
+        provider:
+          type: string
+        paymentUrl:
+          type: string
+        amount:
+          type: integer
+          format: int64
+        fee:
+          type: integer
+          format: int64
+        total:
+          type: integer
+          format: int64
+        expiresAt:
+          type: string
+          format: date-time
     Cancel:
       type: object
       description: "UC-TX-09: reason code CHANGED_MIND, ITEM_UNAVAILABLE, PRICE_DISAGREEMENT,\
@@ -4880,6 +6107,135 @@ components:
           minimum: 0
       required:
       - listingId
+    PaymentDetail:
+      type: object
+      properties:
+        summary:
+          $ref: "#/components/schemas/PaymentHistoryItem"
+        paymentCode:
+          type: string
+        transferMemo:
+          type: string
+        qrPayload:
+          type: string
+        paymentUrl:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+        succeededAt:
+          type: string
+          format: date-time
+        confirmedAt:
+          type: string
+          format: date-time
+        releasedAt:
+          type: string
+          format: date-time
+        refundedAt:
+          type: string
+          format: date-time
+        failureCode:
+          type: string
+        sellerBankName:
+          type: string
+        sellerMaskedAccount:
+          type: string
+        refund:
+          $ref: "#/components/schemas/PaymentRefundInfo"
+        payout:
+          $ref: "#/components/schemas/PaymentPayoutInfo"
+    PaymentHistoryItem:
+      type: object
+      properties:
+        paymentId:
+          type: string
+          format: uuid
+        transactionId:
+          type: string
+          format: uuid
+        role:
+          type: string
+          enum:
+          - PAYER
+          - PAYEE
+        method:
+          type: string
+          enum:
+          - CASH
+          - BANK_TRANSFER_QR
+          - SAFE_PAYMENT
+        status:
+          type: string
+          enum:
+          - QR_ISSUED
+          - CONFIRMED_BY_SELLER
+          - VOIDED
+          - PENDING
+          - SUCCEEDED_HELD
+          - FAILED
+          - EXPIRED
+          - RELEASED
+          - REFUND_PENDING
+          - REFUNDED
+          - REFUND_FAILED
+        provider:
+          type: string
+        amount:
+          type: integer
+          format: int64
+        fee:
+          type: integer
+          format: int64
+        total:
+          type: integer
+          format: int64
+        counterpartId:
+          type: string
+          format: uuid
+        counterpartName:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    PaymentPayoutInfo:
+      type: object
+      properties:
+        payoutId:
+          type: string
+          format: uuid
+        amount:
+          type: integer
+          format: int64
+        status:
+          type: string
+          enum:
+          - PENDING
+          - PROCESSING
+          - PAID
+          - FAILED
+        scheduledAt:
+          type: string
+          format: date-time
+        paidAt:
+          type: string
+          format: date-time
+    PaymentRefundInfo:
+      type: object
+      properties:
+        refundId:
+          type: string
+          format: uuid
+        amount:
+          type: integer
+          format: int64
+        reason:
+          type: string
+        status:
+          type: string
+        completedAt:
+          type: string
+          format: date-time
     CreateListingRequest:
       type: object
       description: "A new listing (UC-LS-01, A12)"
@@ -5708,6 +7064,115 @@ components:
           minLength: 0
       required:
       - reason
+    FinanceRefund:
+      type: object
+      properties:
+        refundId:
+          type: string
+          format: uuid
+        paymentId:
+          type: string
+          format: uuid
+        transactionId:
+          type: string
+          format: uuid
+        amount:
+          type: integer
+          format: int64
+        reason:
+          type: string
+        status:
+          type: string
+        attemptCount:
+          type: integer
+          format: int32
+        nextRetryAt:
+          type: string
+          format: date-time
+        lastError:
+          type: string
+        requestedBy:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+    MarkPayoutFailedRequest:
+      type: object
+      description: "W08: why the bank refused the payout"
+      properties:
+        reason:
+          type: string
+          maxLength: 200
+          minLength: 0
+      required:
+      - reason
+    PayoutBatch:
+      type: object
+      properties:
+        batchRef:
+          type: string
+        payoutCount:
+          type: integer
+          format: int32
+        totalAmount:
+          type: integer
+          format: int64
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/PayoutLine"
+    PayoutLine:
+      type: object
+      properties:
+        payoutId:
+          type: string
+          format: uuid
+        sellerId:
+          type: string
+          format: uuid
+        bankName:
+          type: string
+        bankBin:
+          type: string
+        accountHolderName:
+          type: string
+        maskedAccountNumber:
+          type: string
+        amount:
+          type: integer
+          format: int64
+        status:
+          type: string
+    EditReviewRequest:
+      type: object
+      properties:
+        stars:
+          type: integer
+          format: int32
+          maximum: 5
+          minimum: 1
+        tagCodes:
+          type: array
+          items:
+            type: string
+            minLength: 1
+          maxItems: 9
+          minItems: 0
+        wouldTradeAgain:
+          type: boolean
+        comment:
+          type: string
+          maxLength: 500
+          minLength: 0
+        version:
+          type: integer
+          format: int64
+          description: The version of the review being edited
+      required:
+      - stars
+      - version
+      - wouldTradeAgain
     RenameAreaRequest:
       type: object
       properties:
@@ -5740,6 +7205,51 @@ components:
           description: "Area label: the public neighborhood name, never a coordinate\
             \ (FR-ID-13); null when unknown, when no area is valid, or for a deleted\
             \ account"
+        reputation:
+          $ref: "#/components/schemas/ProfileReputationResponse"
+    CursorPagePublicReviewView:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PublicReviewView"
+        nextCursor:
+          type: string
+        hasMore:
+          type: boolean
+    PublicReviewView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        reviewer:
+          $ref: "#/components/schemas/ReviewUserView"
+        reviewerRole:
+          type: string
+        stars:
+          type: integer
+          format: int32
+        positiveTags:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReviewTagView"
+        comment:
+          type: string
+        publishedAt:
+          type: string
+          format: date-time
+    ReviewUserView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        displayName:
+          type: string
+        avatarUrl:
+          type: string
     CursorPageListingCardResponse:
       type: object
       properties:
@@ -5818,6 +7328,35 @@ components:
             - NO_VALID_AREA
             - AREA_EXPIRED
             - CONSENT_MISSING
+    NegativeTagCount:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+        count:
+          type: integer
+          format: int64
+    ReputationPanelView:
+      type: object
+      properties:
+        score:
+          type: number
+        tier:
+          type: string
+        reviewCount:
+          type: integer
+          format: int64
+        completedCount:
+          type: integer
+          format: int64
+        responseRate:
+          type: number
+        negativeFeedback:
+          type: array
+          items:
+            $ref: "#/components/schemas/NegativeTagCount"
     CursorPageFavoriteResponse:
       type: object
       properties:
@@ -5907,6 +7446,53 @@ components:
           type: string
         hasMore:
           type: boolean
+    PartnerReviewView:
+      type: object
+      properties:
+        stars:
+          type: integer
+          format: int32
+        positiveTags:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReviewTagView"
+        comment:
+          type: string
+        publishedAt:
+          type: string
+          format: date-time
+    ReviewContextView:
+      type: object
+      properties:
+        transactionId:
+          type: string
+          format: uuid
+        transactionStatus:
+          type: string
+        myRole:
+          type: string
+        partner:
+          $ref: "#/components/schemas/ReviewUserView"
+        listingId:
+          type: string
+          format: uuid
+        listingTitle:
+          type: string
+        completedAt:
+          type: string
+          format: date-time
+        closesAt:
+          type: string
+          format: date-time
+        daysLeft:
+          type: integer
+          format: int64
+        canReview:
+          type: boolean
+        myReview:
+          $ref: "#/components/schemas/MyReviewView"
+        partnerReview:
+          $ref: "#/components/schemas/PartnerReviewView"
     ListingPageResponse:
       type: object
       description: One page of the feed (FR-DC-01) or of a search (FR-DC-02)
@@ -5930,6 +7516,17 @@ components:
         suggestWiderRadius:
           type: boolean
           description: "Nothing found: offer to widen the radius (FR-DC-06)"
+    CursorPagePaymentHistoryItem:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PaymentHistoryItem"
+        nextCursor:
+          type: string
+        hasMore:
+          type: boolean
     CursorPageNotificationView:
       type: object
       properties:
@@ -6282,6 +7879,18 @@ components:
           example: Đồ điện tử
         iconKey:
           type: string
+    BankResponse:
+      type: object
+      description: A NAPAS bank for the A24 picker
+      properties:
+        bin:
+          type: string
+        code:
+          type: string
+        shortName:
+          type: string
+        name:
+          type: string
     CursorPageAdminUserResponse:
       type: object
       properties:
@@ -6293,6 +7902,65 @@ components:
           type: string
         hasMore:
           type: boolean
+    CursorPageFinanceRefund:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/FinanceRefund"
+        nextCursor:
+          type: string
+        hasMore:
+          type: boolean
+    CursorPageFinancePayment:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/FinancePayment"
+        nextCursor:
+          type: string
+        hasMore:
+          type: boolean
+    FinancePayment:
+      type: object
+      properties:
+        paymentId:
+          type: string
+          format: uuid
+        transactionId:
+          type: string
+          format: uuid
+        buyerId:
+          type: string
+          format: uuid
+        sellerId:
+          type: string
+          format: uuid
+        method:
+          type: string
+        status:
+          type: string
+        provider:
+          type: string
+        amount:
+          type: integer
+          format: int64
+        fee:
+          type: integer
+          format: int64
+        total:
+          type: integer
+          format: int64
+        gatewayOrderId:
+          type: string
+        gatewayTxnId:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
     DeleteAccountRequest:
       type: object
       properties:
@@ -6326,6 +7994,19 @@ components:
         \ (ACCOUNT_SUSPENDED / ACCOUNT_BANNED), nextAllowedAt (NAME_CHANGE_TOO_SOON),\
         \ blockers (ACCOUNT_DELETION_BLOCKED)."
       properties:
+        detail:
+          type: string
+          example: The code is wrong. 4 attempts left.
+        errors:
+          type: array
+          description: Only for VALIDATION_FAILED
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+              message:
+                type: string
         violations:
           type: array
           description: Only for WEAK_PASSWORD
@@ -6344,19 +8025,6 @@ components:
         code:
           type: string
           example: OTP_INVALID
-        detail:
-          type: string
-          example: The code is wrong. 4 attempts left.
-        errors:
-          type: array
-          description: Only for VALIDATION_FAILED
-          items:
-            type: object
-            properties:
-              field:
-                type: string
-              message:
-                type: string
       required:
       - code
       - status
