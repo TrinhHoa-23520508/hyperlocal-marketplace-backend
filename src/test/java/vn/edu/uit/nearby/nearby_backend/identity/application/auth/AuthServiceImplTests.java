@@ -31,7 +31,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import vn.edu.uit.nearby.nearby_backend.identity.AccountDeletionCancelled;
 import vn.edu.uit.nearby.nearby_backend.identity.DeviceSignedOut;
 import vn.edu.uit.nearby.nearby_backend.identity.SanctionLifted;
-import vn.edu.uit.nearby.nearby_backend.identity.application.admin.AuditLogService;
+import vn.edu.uit.nearby.nearby_backend.identity.application.admin.AdminAuditService;
 import vn.edu.uit.nearby.nearby_backend.identity.domain.AccountStatus;
 import vn.edu.uit.nearby.nearby_backend.identity.domain.EmailAddress;
 import vn.edu.uit.nearby.nearby_backend.identity.domain.PhoneNumber;
@@ -83,7 +83,7 @@ class AuthServiceImplTests {
 	PasswordEncoder passwordEncoder;
 
 	@Mock
-	AuditLogService auditLog;
+	AdminAuditService auditLog;
 
 	@Mock
 	ApplicationEventPublisher events;

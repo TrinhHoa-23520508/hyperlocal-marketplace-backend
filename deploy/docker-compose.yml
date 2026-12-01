@@ -96,6 +96,9 @@ services:
       VNPAY_RETURN_URL: ${VNPAY_RETURN_URL:-nearby://payment-result}
       VNPAY_SERVER_IP: ${VNPAY_SERVER_IP:-}
       VNPAY_ALLOWED_IPS: ${VNPAY_ALLOWED_IPS:-}
+      # Admin Console second factor (FR-AD-01, docs/setup-local.md section 11)
+      ADMIN_TOTP_AES_KEY: ${ADMIN_TOTP_AES_KEY}
+      ADMIN_ALLOWED_CIDRS: ${ADMIN_ALLOWED_CIDRS:-}
       SPRING_DOCKER_COMPOSE_ENABLED: "false"
     volumes:
       # Put the Firebase service account file here (e.g. ./secrets/fcm.json) and set FCM_CREDENTIALS=/run/secrets/fcm.json

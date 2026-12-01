@@ -126,6 +126,20 @@ public final class ApiPaths {
 
 	public static final String CURRENT_USER_REPUTATION = CURRENT_USER_BASE + "/reputation";
 
+	// Admin Console (FR-AD-01..04, W01, W02, W15, W16)
+
+	public static final String ADMIN_AUTH_BASE = ADMIN_BASE + "/auth";
+
+	public static final String ADMIN_AUTH_PATTERN = ADMIN_AUTH_BASE + "/**";
+
+	public static final String ADMIN_STAFF = ADMIN_BASE + "/staff";
+
+	public static final String ADMIN_AUDIT_LOG = ADMIN_BASE + "/audit-log";
+
+	public static final String ADMIN_STATISTICS = ADMIN_BASE + "/statistics";
+
+	// End of Admin block
+
 	private ApiPaths() {
 	}
 

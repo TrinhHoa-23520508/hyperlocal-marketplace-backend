@@ -30,6 +30,14 @@ class NearbyBackendApplicationTests {
 	 */
 	private static final int PAYMENT_TABLES = 6;
 
+	// Admin: V21 user_roles of the dictionary and user_activity_days (plan D13)
+
+	private static final int ADMIN_DICTIONARY_TABLES = 1;
+
+	private static final int ADMIN_EXTRA_TABLES = 1;
+
+	// End of Admin block
+
 	@Autowired
 	JdbcTemplate jdbc;
 
@@ -41,8 +49,9 @@ class NearbyBackendApplicationTests {
 				  AND table_name NOT IN ('flyway_schema_history', 'spatial_ref_sys')
 				""", Integer.class);
 
-		assertThat(tableCount).isEqualTo(DATA_DESIGN_TABLES + OUTBOX_TABLES + EXTRA_TABLES
-				+ REPUTATION_DICTIONARY_TABLES + REPUTATION_EXTRA_TABLES + PAYMENT_TABLES);
+		assertThat(tableCount)
+			.isEqualTo(DATA_DESIGN_TABLES + OUTBOX_TABLES + EXTRA_TABLES + REPUTATION_DICTIONARY_TABLES
+					+ REPUTATION_EXTRA_TABLES + PAYMENT_TABLES + ADMIN_DICTIONARY_TABLES + ADMIN_EXTRA_TABLES);
 	}
 
 	@Test

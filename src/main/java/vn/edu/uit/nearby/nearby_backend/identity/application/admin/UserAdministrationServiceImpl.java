@@ -11,10 +11,13 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import vn.edu.uit.nearby.nearby_backend.identity.AdminAudit;
+import vn.edu.uit.nearby.nearby_backend.identity.AuditRecord;
 import vn.edu.uit.nearby.nearby_backend.identity.SanctionLifted;
 import vn.edu.uit.nearby.nearby_backend.identity.SanctionType;
 import vn.edu.uit.nearby.nearby_backend.identity.UserSanctioned;
 import vn.edu.uit.nearby.nearby_backend.identity.application.auth.UserSessions;
+import vn.edu.uit.nearby.nearby_backend.identity.domain.AccountStatus;
 import vn.edu.uit.nearby.nearby_backend.identity.domain.AuditAction;
 import vn.edu.uit.nearby.nearby_backend.identity.domain.RevokeReason;
 import vn.edu.uit.nearby.nearby_backend.identity.domain.SuspensionPeriod;
@@ -29,19 +32,19 @@ import vn.edu.uit.nearby.nearby_backend.shared.web.CursorPage.Cursor;
 @Service
 public class UserAdministrationServiceImpl implements UserAdministrationService {
 
-	private static final String REASON = "reason";
+	private static final String STATUS = "status";
 
 	private final UserRepository users;
 
 	private final UserSessions sessions;
 
-	private final AuditLogService auditLog;
+	private final AdminAudit auditLog;
 
 	private final ApplicationEventPublisher events;
 
 	private final Clock clock;
 
-	public UserAdministrationServiceImpl(UserRepository users, UserSessions sessions, AuditLogService auditLog,
+	public UserAdministrationServiceImpl(UserRepository users, UserSessions sessions, AdminAudit auditLog,
 			ApplicationEventPublisher events, Clock clock) {
 		this.users = users;
 		this.sessions = sessions;
@@ -77,9 +80,10 @@ public class UserAdministrationServiceImpl implements UserAdministrationService 
 		User user = users.getRequired(userId);
 		requireLockable(adminId, user);
 		Instant now = clock.instant();
+		AccountStatus before = user.getStatus();
 		user.ban(now);
 		sessions.endAll(userId, RevokeReason.SANCTION);
-		auditLog.recordUserAction(adminId, AuditAction.USER_LOCKED, userId, Map.of(REASON, reason));
+		auditLog.record(statusChange(adminId, AuditAction.USER_LOCKED, user, before).withReason(reason));
 		events.publishEvent(new UserSanctioned(userId, SanctionType.BAN, null, now));
 		return AdminUserView.of(user);
 	}
@@ -92,10 +96,12 @@ public class UserAdministrationServiceImpl implements UserAdministrationService 
 		requireLockable(command.adminId(), user);
 		Instant now = clock.instant();
 		Instant until = period.endFrom(now);
+		AccountStatus before = user.getStatus();
 		user.suspend(until, now);
 		sessions.endAll(user.getId(), RevokeReason.SANCTION);
-		auditLog.recordUserAction(command.adminId(), AuditAction.USER_SUSPENDED, user.getId(),
-				Map.of(REASON, command.reason(), "until", until.toString()));
+		auditLog.record(statusChange(command.adminId(), AuditAction.USER_SUSPENDED, user, before)
+			.withAfter(Map.of(STATUS, user.getStatus(), "suspendedUntil", until.toString()))
+			.withReason(command.reason()));
 		events.publishEvent(new UserSanctioned(user.getId(), SanctionType.SUSPENSION, until, now));
 		return AdminUserView.of(user);
 	}
@@ -105,10 +111,17 @@ public class UserAdministrationServiceImpl implements UserAdministrationService 
 	public AdminUserView unlockUser(UUID adminId, UUID userId, String reason) {
 		User user = users.getRequired(userId);
 		Instant now = clock.instant();
+		AccountStatus before = user.getStatus();
 		user.liftSanction(now);
-		auditLog.recordUserAction(adminId, AuditAction.USER_UNLOCKED, userId, Map.of(REASON, reason));
+		auditLog.record(statusChange(adminId, AuditAction.USER_UNLOCKED, user, before).withReason(reason));
 		events.publishEvent(new SanctionLifted(userId, now));
 		return AdminUserView.of(user);
+	}
+
+	private static AuditRecord statusChange(UUID adminId, AuditAction action, User user, AccountStatus before) {
+		return AuditRecord.of(adminId, action.name(), AdminAuditService.USER_TARGET, user.getId())
+			.withBefore(Map.of(STATUS, before))
+			.withAfter(Map.of(STATUS, user.getStatus()));
 	}
 
 	private static void requireLockable(UUID adminId, User user) {

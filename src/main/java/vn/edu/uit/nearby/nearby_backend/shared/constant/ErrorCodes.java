@@ -232,6 +232,30 @@ public final class ErrorCodes {
 
 	// End of Payment block
 
+	// Admin Console (FR-AD-01..04, plan docs/plans/moderation-admin-plan.md)
+
+	public static final String TOTP_ENROLLMENT_REQUIRED = "TOTP_ENROLLMENT_REQUIRED";
+
+	public static final String PASSWORD_CHANGE_REQUIRED = "PASSWORD_CHANGE_REQUIRED";
+
+	public static final String ADMIN_STEP_TOKEN_INVALID = "ADMIN_STEP_TOKEN_INVALID";
+
+	public static final String ADMIN_SESSION_REQUIRED = "ADMIN_SESSION_REQUIRED";
+
+	public static final String ADMIN_SESSION_EXPIRED = "ADMIN_SESSION_EXPIRED";
+
+	public static final String TOTP_UNAVAILABLE = "TOTP_UNAVAILABLE";
+
+	public static final String LAST_SUPER_ADMIN = "LAST_SUPER_ADMIN";
+
+	public static final String STAFF_NOT_FOUND = "STAFF_NOT_FOUND";
+
+	public static final String STAFF_STATUS_CONFLICT = "STAFF_STATUS_CONFLICT";
+
+	public static final String INVALID_STATISTICS_RANGE = "INVALID_STATISTICS_RANGE";
+
+	// End of Admin block
+
 	private ErrorCodes() {
 	}
 
