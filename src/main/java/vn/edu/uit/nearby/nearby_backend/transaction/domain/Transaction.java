@@ -459,6 +459,18 @@ public class Transaction {
 		updatedAt = truncated(now);
 	}
 
+	/**
+	 * FR-PM-01: the buyer of an ACCEPTED transaction chooses how to pay; the payment
+	 * module has checked the method's own rules.
+	 */
+	public HistoryEntry choosePaymentMethod(UUID buyerUserId, PaymentMethod method, Instant now) {
+		requireRole(buyerUserId, TradeRole.BUYER);
+		requireStatus(TransactionStatus.ACCEPTED);
+		paymentMethod = Objects.requireNonNull(method, "method");
+		return recorded(status, TransactionAction.SET_PAYMENT_METHOD, null, Actor.user(buyerUserId), method.name(),
+				now);
+	}
+
 	public boolean hasConfirmation() {
 		return sellerConfirmedAt != null || buyerConfirmedAt != null;
 	}
