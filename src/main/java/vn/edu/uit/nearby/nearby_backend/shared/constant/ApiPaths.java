@@ -92,6 +92,20 @@ public final class ApiPaths {
 
 	public static final String SWAGGER_UI_PAGE = "/swagger-ui.html";
 
+	// Reputation (FR-RP-02..05, A26, A11, A31)
+
+	public static final String REVIEW_TAGS = API_V1 + "/review-tags";
+
+	public static final String REVIEWS_BASE = API_V1 + "/reviews";
+
+	public static final String TRANSACTION_REVIEW = TRANSACTION_DETAIL + "/review";
+
+	public static final String TRANSACTION_REVIEWS = TRANSACTION_DETAIL + "/reviews";
+
+	public static final String PUBLIC_USER_REVIEWS = PUBLIC_PROFILE + "/reviews";
+
+	public static final String CURRENT_USER_REPUTATION = CURRENT_USER_BASE + "/reputation";
+
 	private ApiPaths() {
 	}
 

@@ -18,6 +18,12 @@ class NearbyBackendApplicationTests {
 	/** chat_images is not in the data dictionary (plan DEC-CH-8). */
 	private static final int EXTRA_TABLES = 1;
 
+	/** V19: review_tags, review_tag_selections, user_trade_stats of the dictionary. */
+	private static final int REPUTATION_DICTIONARY_TABLES = 3;
+
+	/** V19: reputation_penalties and reputation_holds (reputation plan D2, S14). */
+	private static final int REPUTATION_EXTRA_TABLES = 2;
+
 	@Autowired
 	JdbcTemplate jdbc;
 
@@ -29,7 +35,8 @@ class NearbyBackendApplicationTests {
 				  AND table_name NOT IN ('flyway_schema_history', 'spatial_ref_sys')
 				""", Integer.class);
 
-		assertThat(tableCount).isEqualTo(DATA_DESIGN_TABLES + OUTBOX_TABLES + EXTRA_TABLES);
+		assertThat(tableCount).isEqualTo(DATA_DESIGN_TABLES + OUTBOX_TABLES + EXTRA_TABLES
+				+ REPUTATION_DICTIONARY_TABLES + REPUTATION_EXTRA_TABLES);
 	}
 
 	@Test

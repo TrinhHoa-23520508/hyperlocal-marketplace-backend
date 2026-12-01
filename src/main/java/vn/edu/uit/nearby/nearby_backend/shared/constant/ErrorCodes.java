@@ -190,6 +190,18 @@ public final class ErrorCodes {
 
 	public static final String INVALID_APPOINTMENT_STATE = "INVALID_APPOINTMENT_STATE";
 
+	// Reputation (FR-RP-02..04, UC-RV-01)
+
+	public static final String REVIEW_WINDOW_CLOSED = "REVIEW_WINDOW_CLOSED";
+
+	public static final String REVIEW_EXISTS = "REVIEW_EXISTS";
+
+	public static final String TX_STATE_CONFLICT = "TX_STATE_CONFLICT";
+
+	public static final String INVALID_REVIEW_STATE = "INVALID_REVIEW_STATE";
+
+	public static final String REVIEW_NOT_FOUND = "REVIEW_NOT_FOUND";
+
 	private ErrorCodes() {
 	}
 

@@ -43,7 +43,8 @@ public class SecurityConfig {
 	 * sent, still identifies the user.
 	 */
 	private static final String[] PUBLIC_READS = { ApiPaths.PUBLIC_PROFILE, ApiPaths.PUBLIC_USER_LISTINGS,
-			ApiPaths.CATEGORIES, ApiPaths.FEED, ApiPaths.SEARCH, ApiPaths.MAP_LISTINGS, ApiPaths.LISTING_DETAIL };
+			ApiPaths.CATEGORIES, ApiPaths.FEED, ApiPaths.SEARCH, ApiPaths.MAP_LISTINGS, ApiPaths.LISTING_DETAIL,
+			ApiPaths.PUBLIC_USER_REVIEWS };
 
 	/**
 	 * Signed-in reads under {@code /listings} whose paths would otherwise match the
