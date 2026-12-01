@@ -70,6 +70,10 @@ public enum NotificationType {
 			"Khoản thanh toán {amount} cho \"{listing}\" đã được giữ hộ."),
 	PAYMENT_REFUNDED(TRADE, TRANSACTIONS, "Đã hoàn tiền", "Bạn được hoàn {amount} cho \"{listing}\"."),
 	PAYOUT_SENT(TRADE, TRANSACTIONS, "Đã chi trả", "Bạn nhận {amount} cho \"{listing}\"."),
+	// NT-W2 (payment): a released payout waits for the seller's payout account (FR-PM-07,
+	// plan DEC-PM-10)
+	PAYOUT_ACCOUNT_REQUIRED(TRADE, TRANSACTIONS, "Thêm tài khoản nhận tiền",
+			"Khoản {amount} cho \"{listing}\" đang chờ chi trả. Hãy thêm tài khoản nhận tiền."),
 
 	// NT-W3: Reputation
 	REVIEW_INVITE(TRADE, TRANSACTIONS, "Mời đánh giá", "Hãy đánh giá giao dịch \"{listing}\" với {partner}."),

@@ -364,3 +364,17 @@ Services (`payment.application`): `PaymentMethodService` (FP1), `PayoutAccountSe
 ### P4 done (2026-12-01)
 
 Controllers in `payment.web`: `PaymentController` (7 endpoints, A22/A23/A25), `PayoutAccountController` (3, A24), `PaymentWebhookController` (GET and POST, public, provider-format replies), `FinanceController` (8, ADMIN, W08). Every endpoint has an explicit `operationId`; web records (`PaymentRequests.*`) have names unique across the code base. `PaymentApiIntegrationTests`: the FP1/FP3/FP4/FP9/FP2/FP5/FP10 flows with status codes, RFC 9457 bodies, Idempotency-Key replay and its 400, VERSION_CONFLICT, 403, 404 for strangers, 401, masked account in responses and CSV, signed and forged callbacks, unknown provider, ADMIN-only Finance. `OpenApiDocumentIntegrationTests` and `ModularityTests` green.
+
+### P5 done (2026-12-01)
+
+`chat.application.PaymentSystemMessages`: one SYSTEM message per event, keyed by the event (`PAYMENT_HELD` on `PaymentSucceeded`, `TRANSFER_CONFIRMED` on `TransferConfirmed`, `PAYMENT_REFUNDED` on `RefundCompleted`). `chat.notification.application.PaymentNotifications`: `PAYMENT_SUCCEEDED` to both parties, `PAYMENT_REFUNDED` to the buyer, `PAYOUT_SENT` and the new `PAYOUT_ACCOUNT_REQUIRED` to the seller, all opening A22. `PaymentChatIntegrationTests` (events delivered twice create one message and one notification per recipient). Closes CH-W1 (payment part) and NT-W2. Build green.
+
+### P6 (contract part) done (2026-12-01)
+
+`docs/api/payment-api.md` (FP1–FP10, endpoint details, events, waits, parameters, jobs, breaking changes: none), `docs/postman/nearby-payment.postman_collection.json` (27 requests, JSON validated, **not run**), links in `README.md` and `docs/prompts/README.md`, `docs/setup-local.md` section 10. **Not done here** (main session at merge time): `docs/api/openapi.yml` regeneration, `bootRun` manual checks, the VNPAY sandbox manual test (needs the user's VNPAY account, PM-W4), the tunnel, scanning a VietQR with two banking apps.
+
+| # | Reading or decision | Source |
+|---|---|---|
+| DEC-PM-17 | Chat system-message kinds and notification texts for payment events chosen here (`PAYMENT_HELD`, `TRANSFER_CONFIRMED`, `PAYMENT_REFUNDED`; Vietnamese texts of plan P5) | FR-CH-08, FR-NT-01 |
+
+Register rows (to copy into `references/01-project-status.md`): **closed** ID-W3 payment part (`PaymentModuleApi.pendingObligations`, test `PaymentMoneyIntegrationTests$Facades.deletionBlockers`), CH-W1 payment part and NT-W2 (`PaymentChatIntegrationTests`); **open** (hook shipped) PM-W1 (`RefundRequests`, test `PaymentMoneyIntegrationTests$Refunds.moderationFacade`), PM-W2 (`FinanceOperations` + admin endpoints), PM-W4 (port, registry, VNPAY adapter, SANDBOX), PM-W5 (jobs in `PaymentJobs`); **planned** PM-W3 (R2).
