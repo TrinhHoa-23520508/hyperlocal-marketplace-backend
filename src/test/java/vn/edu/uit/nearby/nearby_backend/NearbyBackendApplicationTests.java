@@ -30,6 +30,16 @@ class NearbyBackendApplicationTests {
 	 */
 	private static final int PAYMENT_TABLES = 6;
 
+	/**
+	 * Moderation, V20: dispute_evidence, sanctions, appeals of the dictionary
+	 * (report_reasons, reports and disputes are rebuilt and already counted in
+	 * {@link #DATA_DESIGN_TABLES}).
+	 */
+	private static final int MODERATION_DICTIONARY_TABLES = 3;
+
+	/** Moderation, V20: evidence_images (plan D9). */
+	private static final int MODERATION_EXTRA_TABLES = 1;
+
 	@Autowired
 	JdbcTemplate jdbc;
 
@@ -42,7 +52,8 @@ class NearbyBackendApplicationTests {
 				""", Integer.class);
 
 		assertThat(tableCount).isEqualTo(DATA_DESIGN_TABLES + OUTBOX_TABLES + EXTRA_TABLES
-				+ REPUTATION_DICTIONARY_TABLES + REPUTATION_EXTRA_TABLES + PAYMENT_TABLES);
+				+ REPUTATION_DICTIONARY_TABLES + REPUTATION_EXTRA_TABLES + PAYMENT_TABLES + MODERATION_DICTIONARY_TABLES
+				+ MODERATION_EXTRA_TABLES);
 	}
 
 	@Test

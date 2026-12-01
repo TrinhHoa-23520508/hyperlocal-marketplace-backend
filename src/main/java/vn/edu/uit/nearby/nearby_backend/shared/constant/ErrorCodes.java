@@ -232,6 +232,48 @@ public final class ErrorCodes {
 
 	// End of Payment block
 
+	// Moderation (FR-MD, plan docs/plans/moderation-admin-plan.md)
+
+	public static final String REPORT_DUPLICATE = "REPORT_DUPLICATE";
+
+	public static final String SELF_REPORT_NOT_ALLOWED = "SELF_REPORT_NOT_ALLOWED";
+
+	public static final String REASON_REQUIRED = "REASON_REQUIRED";
+
+	public static final String ADMIN_TARGET_FORBIDDEN = "ADMIN_TARGET_FORBIDDEN";
+
+	public static final String SAME_OPERATOR_FORBIDDEN = "SAME_OPERATOR_FORBIDDEN";
+
+	public static final String INVALID_REPORT_ACTION = "INVALID_REPORT_ACTION";
+
+	public static final String INVALID_DISPUTE_ACTION = "INVALID_DISPUTE_ACTION";
+
+	public static final String DISPUTE_WINDOW_CLOSED = "DISPUTE_WINDOW_CLOSED";
+
+	public static final String APPEAL_WINDOW_CLOSED = "APPEAL_WINDOW_CLOSED";
+
+	public static final String APPEAL_EXISTS = "APPEAL_EXISTS";
+
+	public static final String SANCTION_ALREADY_ACTIVE = "SANCTION_ALREADY_ACTIVE";
+
+	public static final String REPORT_STATUS_CONFLICT = "REPORT_STATUS_CONFLICT";
+
+	public static final String DISPUTE_STATUS_CONFLICT = "DISPUTE_STATUS_CONFLICT";
+
+	public static final String SANCTION_STATUS_CONFLICT = "SANCTION_STATUS_CONFLICT";
+
+	public static final String APPEAL_STATUS_CONFLICT = "APPEAL_STATUS_CONFLICT";
+
+	public static final String REPORT_NOT_FOUND = "REPORT_NOT_FOUND";
+
+	public static final String DISPUTE_NOT_FOUND = "DISPUTE_NOT_FOUND";
+
+	public static final String SANCTION_NOT_FOUND = "SANCTION_NOT_FOUND";
+
+	public static final String APPEAL_NOT_FOUND = "APPEAL_NOT_FOUND";
+
+	// End of Moderation block
+
 	private ErrorCodes() {
 	}
 

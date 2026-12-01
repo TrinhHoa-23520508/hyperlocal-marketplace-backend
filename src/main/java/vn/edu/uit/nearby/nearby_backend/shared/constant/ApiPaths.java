@@ -126,6 +126,40 @@ public final class ApiPaths {
 
 	public static final String CURRENT_USER_REPUTATION = CURRENT_USER_BASE + "/reputation";
 
+	// Moderation (FR-MD, plan docs/plans/moderation-admin-plan.md section 7)
+
+	public static final String REPORT_REASONS = API_V1 + "/report-reasons";
+
+	public static final String REPORTS_BASE = API_V1 + "/reports";
+
+	public static final String MY_REPORTS = REPORTS_BASE + "/mine";
+
+	public static final String EVIDENCE_IMAGES_BASE = API_V1 + "/evidence-images";
+
+	public static final String DISPUTES_BASE = API_V1 + "/disputes";
+
+	public static final String DISPUTE_DETAIL = DISPUTES_BASE + "/{disputeId}";
+
+	public static final String SANCTIONS_BASE = API_V1 + "/sanctions";
+
+	public static final String MY_SANCTIONS = SANCTIONS_BASE + "/mine";
+
+	public static final String SANCTION_DETAIL = SANCTIONS_BASE + "/{sanctionId}";
+
+	public static final String SANCTION_APPEAL = SANCTION_DETAIL + "/appeal";
+
+	public static final String ADMIN_REPORTS = ADMIN_BASE + "/reports";
+
+	public static final String ADMIN_SANCTIONS = ADMIN_BASE + "/sanctions";
+
+	public static final String ADMIN_APPEALS = ADMIN_BASE + "/appeals";
+
+	public static final String ADMIN_DISPUTES = ADMIN_BASE + "/disputes";
+
+	public static final String ADMIN_USER_360 = ADMIN_USERS_BASE + "/{userId}/360";
+
+	// End of Moderation block
+
 	private ApiPaths() {
 	}
 
