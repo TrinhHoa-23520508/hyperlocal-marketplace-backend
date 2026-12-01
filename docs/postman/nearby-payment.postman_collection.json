@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "d8121ced-8f7e-5faa-b386-0f1ff5c495b1",
     "name": "Nearby - Payment API",
-    "description": "Payment methods, payout account, VietQR, Safe Payment, callbacks, history and Finance (SRS 3.7, docs/api/payment-api.md). Run the transaction collection first and set transactionId to an ACCEPTED transaction of the buyer and seller below (price 500000). The SANDBOX callback step signs the body with sandboxSecret (PAYMENT_SANDBOX_SECRET); it works only where SANDBOX is enabled (local). Finance steps need an ADMIN account (ADMIN_EMAIL). Not run yet.",
+    "description": "Payment methods, payout account, VietQR, Safe Payment, callbacks, history and Finance (SRS 3.7, docs/api/payment-api.md). Run the transaction collection first and set transactionId to an ACCEPTED transaction of the buyer and seller below (price 500000). The SANDBOX callback step signs the body with sandboxSecret (PAYMENT_SANDBOX_SECRET); it works only where SANDBOX is enabled (local). Finance steps need a FINANCE or SUPER_ADMIN account signed in through /api/v1/admin/auth/login with TOTP (docs/api/admin-api.md): set totpSecret to the account's authenticator secret (run nearby-admin first). Not run yet.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -48,6 +48,14 @@
     },
     {
       "key": "sellerToken",
+      "value": ""
+    },
+    {
+      "key": "totpSecret",
+      "value": ""
+    },
+    {
+      "key": "totpCode",
       "value": ""
     },
     {
@@ -178,7 +186,7 @@
           ]
         },
         {
-          "name": "Log in as the admin",
+          "name": "Log in as a FINANCE admin (password + TOTP)",
           "request": {
             "method": "POST",
             "header": [
@@ -188,13 +196,14 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "raw": "{{baseUrl}}/api/v1/admin/auth/login",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "api",
                 "v1",
+                "admin",
                 "auth",
                 "login"
               ]
@@ -205,7 +214,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"identifier\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+              "raw": "{\n  \"identifier\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\",\n  \"totpCode\": \"{{totpCode}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -214,6 +223,37 @@
             }
           },
           "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// RFC 6238 TOTP (HMAC-SHA1, 6 digits, 30 s) from the base32 secret in totpSecret.",
+                  "// Set totpSecret by hand for an account that is already enrolled (the secret shown at enrollment).",
+                  "function base32ToHex(base32) {",
+                  "  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';",
+                  "  let bits = '';",
+                  "  for (const c of base32.replace(/=+$/, '').toUpperCase()) {",
+                  "    bits += alphabet.indexOf(c).toString(2).padStart(5, '0');",
+                  "  }",
+                  "  let hex = '';",
+                  "  for (let i = 0; i + 8 <= bits.length; i += 8) {",
+                  "    hex += parseInt(bits.substr(i, 8), 2).toString(16).padStart(2, '0');",
+                  "  }",
+                  "  return hex;",
+                  "}",
+                  "function totp(secret) {",
+                  "  const counter = Math.floor(Date.now() / 1000 / 30).toString(16).padStart(16, '0');",
+                  "  const hmac = CryptoJS.HmacSHA1(CryptoJS.enc.Hex.parse(counter), CryptoJS.enc.Hex.parse(base32ToHex(secret))).toString();",
+                  "  const offset = parseInt(hmac.substring(hmac.length - 1), 16);",
+                  "  const binary = parseInt(hmac.substr(offset * 2, 8), 16) & 0x7fffffff;",
+                  "  return (binary % 1000000).toString().padStart(6, '0');",
+                  "}",
+                  "const secret = pm.collectionVariables.get('totpSecret');",
+                  "if (secret) { pm.collectionVariables.set('totpCode', totp(secret)); }"
+                ]
+              }
+            },
             {
               "listen": "test",
               "script": {

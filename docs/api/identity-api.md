@@ -6,6 +6,7 @@ This contract covers SRS section 3.1: FR-ID-01 to FR-ID-05, FR-ID-07 to FR-ID-09
 
 | Date | Change | What the app must do |
 |---|---|---|
+| 2026-12-02 | Admin Console sign-in moved to `POST /admin/auth/login` with TOTP ([admin-api.md](admin-api.md), FR-AD-01, NFR-30). `POST /auth/login` tokens now always carry role `USER`, also for an admin account; `/admin/**` needs an admin-web session (`403 ADMIN_SESSION_REQUIRED` for an older ADMIN token). `/admin/users` reads need `USER_360_VIEW`, lock/suspend/unlock need `SANCTIONS_MANAGE` (MODERATOR or SUPER_ADMIN). Flow F13 is replaced by FA-W01 | Web console: sign in through FA-W01; Android: nothing changes |
 | 2026-11-22 | `homeArea` is removed from `GET /users/me`, `PUT /users/me` and every other response; the `users.home_area` and `users.verified_area_count` columns are dropped (migration V13, decision DEC-AR-4). It was an unverified copy of the area, which the SRS does not have. `PUT /users/me` ignores a `homeArea` that is still sent | Stop sending and reading `homeArea`. Read the areas from `areas[]` on `GET /users/me` (FR-ID-12) or from `GET /areas/me`; change them only through the [Area API](area-api.md) |
 | 2026-12-01 | `GET /users/me` and `GET /users/{userId}` add `reputation {score, tier, reviewCount, completedCount, responseRate}` (FR-ID-12/13, register ID-W2); `responseRate` is left out until R2 | Additive: show the score with one decimal and the tier on A31 and A11; show "—" for the response rate. Reviews and the trust panel are in the [Reputation API](reputation-api.md) |
 | 2026-11-22 | `GET /users/me` adds `areas[]`; `GET /users/{userId}` adds `localityName` | Additive: show them on A31 and A11 |
@@ -72,11 +73,11 @@ Error example:
 | 26 | `GET /users/me/blocks` | USER | 200 | FR-ID-14 |
 | 27 | `PUT /users/me/blocks/{userId}` | USER | 204 | FR-ID-14 |
 | 28 | `DELETE /users/me/blocks/{userId}` | USER | 204 | FR-ID-14 |
-| 29 | `GET /admin/users` | ADMIN | 200 | FR-ID-19 |
-| 30 | `GET /admin/users/{userId}` | ADMIN | 200 | FR-ID-19 |
-| 31 | `POST /admin/users/{userId}/lock` | ADMIN | 200 | FR-ID-19 |
-| 32 | `POST /admin/users/{userId}/suspend` | ADMIN | 200 | FR-ID-19 |
-| 33 | `POST /admin/users/{userId}/unlock` | ADMIN | 200 | FR-ID-19 |
+| 29 | `GET /admin/users` | MODERATOR, SUPER_ADMIN (admin-web) | 200 | FR-ID-19 |
+| 30 | `GET /admin/users/{userId}` | MODERATOR, SUPER_ADMIN (admin-web) | 200 | FR-ID-19 |
+| 31 | `POST /admin/users/{userId}/lock` | MODERATOR, SUPER_ADMIN (admin-web) | 200 | FR-ID-19 |
+| 32 | `POST /admin/users/{userId}/suspend` | MODERATOR, SUPER_ADMIN (admin-web) | 200 | FR-ID-19 |
+| 33 | `POST /admin/users/{userId}/unlock` | MODERATOR, SUPER_ADMIN (admin-web) | 200 | FR-ID-19 |
 | 34 | `GET /users/me/trading-gate` | USER | 200 | FR-ID-20 |
 
 Every path in the table is relative to `/api/v1`. Every authenticated endpoint can also return `401 UNAUTHENTICATED`, and every endpoint can return `400 VALIDATION_FAILED`. The per-endpoint tables below list only the other errors.
@@ -303,10 +304,7 @@ Several values can come together; they are listed in FR-ID-20 order. Show them a
 
 #### F13. Admin log in (UC-AD-01, W01)
 
-| Step | Screen / action | API | Success | Errors and UI |
-|---|---|---|---|---|
-| 1 | Email + password | `POST /auth/login` | Decode the access token payload: `roles` must contain `ADMIN`, else call logout and show "Tài khoản này không có quyền quản trị" | As in F3 |
-| 2 | Session | `POST /auth/refresh` | As F4, refresh token in `sessionStorage` | As F4 |
+Replaced on 2026-12-02 by flow FA-W01 of [admin-api.md](admin-api.md#fa-w01-sign-in-first-time-enrollment-and-password-change-uc-ad-01-w01) (password + TOTP, `POST /admin/auth/login`).
 
 #### F14. Find a user and act (UC-AD-04/07, W05 → W06)
 
@@ -397,7 +395,7 @@ Response `200`:
 }
 ```
 
-The access token is an HS256 JWT. `sub` is the user id, `roles` holds `USER` or `ADMIN` and `sid` is the session (refresh token family). It lives 15 minutes (`JWT_ACCESS_TTL`), and the refresh token lives 30 days (`JWT_REFRESH_TTL`). Only the SHA-256 hash of the refresh token is stored.
+The access token is an HS256 JWT. `sub` is the user id, `roles` holds `USER` (admin-web tokens hold `ADMIN` plus the claims of [admin-api.md](admin-api.md)) and `sid` is the session (refresh token family). It lives 15 minutes (`JWT_ACCESS_TTL`), and the refresh token lives 30 days (`JWT_REFRESH_TTL`). Only the SHA-256 hash of the refresh token is stored.
 
 | Status | Code | When |
 |---|---|---|
@@ -674,7 +672,7 @@ Listing, Chat and Transaction check the same gate on their own endpoints and ans
 
 ---
 
-## 4. Admin: users (`/admin/users`, ADMIN only)
+## 4. Admin: users (`/admin/users`, admin-web session; reads USER_360_VIEW, lock/suspend/unlock SANCTIONS_MANAGE)
 
 A `USER` token gets `403 ACCESS_DENIED`, and the attempt is logged with the user id and path (FR-ID-04). The first admin account is created on startup from `ADMIN_EMAIL` / `ADMIN_PASSWORD`.
 

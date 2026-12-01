@@ -75,3 +75,4 @@ flowchart LR
 - [Transaction API](docs/api/transaction-api.md)
 - [Reputation API](docs/api/reputation-api.md)
 - [Payment API](docs/api/payment-api.md)
+- [Admin Console API](docs/api/admin-api.md) (sign-in with TOTP, staff and roles, audit log, statistics; setup in [docs/setup-local.md](docs/setup-local.md) section 11)
