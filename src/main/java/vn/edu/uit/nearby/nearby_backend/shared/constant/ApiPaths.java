@@ -66,6 +66,26 @@ public final class ApiPaths {
 
 	public static final String ADMIN_USERS_BASE = ADMIN_BASE + "/users";
 
+	// Payment (FR-PM, plan docs/plans/payment-plan.md)
+
+	public static final String PAYMENTS_BASE = API_V1 + "/payments";
+
+	public static final String PAYMENT_WEBHOOKS_BASE = PAYMENTS_BASE + "/webhooks";
+
+	public static final String PAYMENT_WEBHOOKS_PATTERN = PAYMENT_WEBHOOKS_BASE + "/**";
+
+	public static final String PAYOUT_ACCOUNT = CURRENT_USER_BASE + "/payout-account";
+
+	public static final String BANKS = API_V1 + "/banks";
+
+	public static final String ADMIN_PAYMENTS = ADMIN_BASE + "/payments";
+
+	public static final String ADMIN_REFUNDS = ADMIN_BASE + "/refunds";
+
+	public static final String ADMIN_PAYOUT_BATCHES = ADMIN_BASE + "/payouts/batches";
+
+	// End of Payment block
+
 	public static final String TEST_BASE = "/api/test";
 
 	public static final String TEST_PATTERN = TEST_BASE + "/**";

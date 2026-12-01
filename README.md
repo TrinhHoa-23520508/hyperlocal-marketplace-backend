@@ -74,3 +74,4 @@ flowchart LR
 - [Chat and Notification API](docs/api/chat-api.md) and its [STOMP frame reference](docs/api/chat-stomp.md)
 - [Transaction API](docs/api/transaction-api.md)
 - [Reputation API](docs/api/reputation-api.md)
+- [Payment API](docs/api/payment-api.md)

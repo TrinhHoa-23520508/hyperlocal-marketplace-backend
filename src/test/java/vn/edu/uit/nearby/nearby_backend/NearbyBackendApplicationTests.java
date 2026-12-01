@@ -24,6 +24,12 @@ class NearbyBackendApplicationTests {
 	/** V19: reputation_penalties and reputation_holds (reputation plan D2, S14). */
 	private static final int REPUTATION_EXTRA_TABLES = 2;
 
+	/**
+	 * V18: payout_accounts, payments, ledger_entries, refunds, payouts,
+	 * payment_webhook_events.
+	 */
+	private static final int PAYMENT_TABLES = 6;
+
 	@Autowired
 	JdbcTemplate jdbc;
 
@@ -36,7 +42,7 @@ class NearbyBackendApplicationTests {
 				""", Integer.class);
 
 		assertThat(tableCount).isEqualTo(DATA_DESIGN_TABLES + OUTBOX_TABLES + EXTRA_TABLES
-				+ REPUTATION_DICTIONARY_TABLES + REPUTATION_EXTRA_TABLES);
+				+ REPUTATION_DICTIONARY_TABLES + REPUTATION_EXTRA_TABLES + PAYMENT_TABLES);
 	}
 
 	@Test

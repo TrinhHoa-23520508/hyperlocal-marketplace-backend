@@ -25,6 +25,7 @@ import vn.edu.uit.nearby.nearby_backend.transaction.TransactionLookup;
 import vn.edu.uit.nearby.nearby_backend.transaction.TransactionPaymentStatus;
 import vn.edu.uit.nearby.nearby_backend.transaction.TransactionSnapshot;
 import vn.edu.uit.nearby.nearby_backend.transaction.domain.Actor;
+import vn.edu.uit.nearby.nearby_backend.transaction.domain.PaymentMethod;
 import vn.edu.uit.nearby.nearby_backend.transaction.domain.Transaction;
 import vn.edu.uit.nearby.nearby_backend.transaction.domain.TransactionStatus;
 import vn.edu.uit.nearby.nearby_backend.transaction.infrastructure.TransactionRepository;
@@ -187,6 +188,15 @@ public class TransactionModuleApi implements OpenTransactionCheck, SellerTradeHi
 		Transaction transaction = transitions.lock(transactionId);
 		transaction.recordPaymentStatus(paymentStatus, transitions.now());
 		transactions.save(transaction);
+	}
+
+	@Override
+	public long recordMethod(UUID transactionId, UUID buyerId, String paymentMethod, long expectedVersion) {
+		Transaction transaction = transitions.lockForParty(transactionId, buyerId, expectedVersion);
+		transitions.record(transaction,
+				transaction.choosePaymentMethod(buyerId, PaymentMethod.valueOf(paymentMethod), transitions.now()),
+				null);
+		return transaction.getVersion();
 	}
 
 	private static TransactionSnapshot snapshotOf(Transaction t) {

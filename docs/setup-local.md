@@ -268,3 +268,101 @@ Expect `push_status = SENT` for the push. Other values: `SKIPPED` (no credential
 **Verified.** Without credentials (`FCM_CREDENTIALS` empty) the flow was run on 2026-11-23 against the running backend: registering an account created the welcome notification, `GET /users/me/badges` showed `notificationUnread: 1`, and `PUT /devices/{id}` stored a token. A real push to a real phone was **not** run, because it needs a Firebase project and a device; the FCM calls are covered against a stub server by `FcmPushGatewayTests`.
 
 For production deployment, see [deploy/README.md](../deploy/README.md).
+
+## 10. Payment: account number key, VNPAY sandbox, local callbacks
+
+The payment module (SRS 3.7, contract `docs/api/payment-api.md`) needs one secret to start saving payout accounts and, for a real Safe Payment, a provider account and a public HTTPS address for its callbacks. Without any of them the app still starts: CASH and VietQR work, Safe Payment uses the in-process `SANDBOX` provider, and saving a payout account answers `503 PAYOUT_ACCOUNT_UNAVAILABLE`.
+
+### 10.1 Account number key `PAYMENT_AES_KEY` (FR-PM-02, NFR-14)
+
+**What it is for.** The seller's bank account number is stored encrypted with AES-256-GCM (random 12-byte IV in front of the cipher text, `payout_accounts.account_number_enc`). Only the last four digits are ever shown (`•••• 6789`), never in a response, a log line or the payout CSV.
+
+**Setup.**
+
+1. Generate a key in Git Bash: `openssl rand -base64 32` (44 characters ending in `=`).
+2. Put it in `.env`: `PAYMENT_AES_KEY=<the key>` and restart the backend. Never commit it.
+3. Production: generate a **different** key, put it in `deploy/.env` and in the team's secret store. Losing the key makes every stored account number unreadable (sellers must enter them again); there is no key rotation in R1.
+
+**Manual test.**
+
+1. Log in, then save an account (the password is the account password, FR-PM-02 re-authentication):
+
+```sh
+curl -s -X PUT http://localhost:8080/api/v1/users/me/payout-account -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"bankBin":"970436","accountNumber":"0123456789","accountHolderName":"Nguyen Van A","password":"<password>"}'
+```
+
+   Expect `200` with `"maskedAccountNumber":"•••• 6789"`, `"accountHolderName":"NGUYEN VAN A"` and `payoutLockedUntil` 24 hours ahead.
+2. `docker compose exec postgres psql -U nearby -d nearby -c "select account_last4, length(account_number_enc) from payout_accounts"` shows `6789` and 38 bytes (12 IV + 10 digits + 16 tag), never the number.
+3. Search the backend log for `0123456789`: no line contains it.
+
+**Troubleshooting.**
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| `503 PAYOUT_ACCOUNT_UNAVAILABLE` | `PAYMENT_AES_KEY` empty | Set it and restart |
+| The app does not start: `PAYMENT_AES_KEY must be base64 of 32 bytes` | Wrong length or not base64 | Generate it again with `openssl rand -base64 32` |
+| Old accounts fail to decrypt after a key change | The key changed | Put the old key back; the sellers re-enter their accounts otherwise |
+
+### 10.2 VNPAY sandbox (priority 1, SRS `tab:providers`, ADR-15)
+
+**What it is for.** Safe Payment (FR-PM-04): the buyer pays price + 2 % on VNPAY's page, VNPAY tells the backend through the IPN (FR-PM-05), the platform records the held money in the ledger, and refunds go back through VNPAY's refund API (FR-PM-08).
+
+**Setup.**
+
+1. Open `https://sandbox.vnpayment.vn/devreg/` (test merchant registration). Fill the website name, the website address (the tunnel address of step 4 is fine), your email and a password. No company papers are asked.
+2. The VNPAY email gives the **terminal code** (`vnp_TmnCode`), the **hash secret** (`vnp_HashSecret`), the sandbox payment URL, the merchant portal login and the test cards. Keep the secret out of git.
+3. In `.env`:
+
+```
+PAYMENT_ENABLED_PROVIDERS=SANDBOX,VNPAY
+PAYMENT_DEFAULT_PROVIDER=VNPAY
+VNPAY_TMN_CODE=<from the email>
+VNPAY_HASH_SECRET=<from the email>
+VNPAY_PAY_URL=https://sandbox.vnpayment.vn/paymentv2/vpcpay.html
+VNPAY_API_URL=https://sandbox.vnpayment.vn/merchant_webapi/api/transaction
+VNPAY_RETURN_URL=<the app deep link, or https://<tunnel>/ for a browser test>
+VNPAY_SERVER_IP=<your public IP, for querydr and refund>
+```
+
+   With `VNPAY` enabled and the code or secret empty the app refuses to start and names the missing variable.
+4. Start a tunnel to the local backend (VNPAY cannot reach `localhost` and requires HTTPS for the IPN): `cloudflared tunnel --url http://localhost:8080` (free, no account) or `ngrok http 8080`; copy the `https://...` address.
+5. In the sandbox merchant portal, terminal settings, set the **IPN URL** to `https://<tunnel>/api/v1/payments/webhooks/vnpay`.
+
+**Manual test** (expected results after each step).
+
+1. Create an ACCEPTED transaction of 500 000 VND (offer and accept, `docs/api/transaction-api.md`), choose `SAFE_PAYMENT` (`PUT /transactions/{id}/payment-method`) and start it: `POST /transactions/{id}/payments/safe` with an `Idempotency-Key`. Expect `201` with `"provider":"VNPAY"`, `"total":510000` and a `paymentUrl` on `sandbox.vnpayment.vn`.
+2. Open the URL in a browser and pay with a test card from the email.
+3. The backend log shows `Payment callback VNPAY ... APPLIED`; `select provider, processing_result from payment_webhook_events order by received_at desc limit 3` has one `APPLIED` row; `GET /payments/{id}` shows `SUCCEEDED_HELD`.
+4. `select journal_id, sum(debit) - sum(credit) from ledger_entries group by journal_id` returns 0 for every journal; the CAPTURE journal is `GATEWAY_CLEARING 510000 / ESCROW_LIABILITY 510000`.
+5. Replay the IPN with curl (copy the query string of the stored row): `curl -s "https://<tunnel>/api/v1/payments/webhooks/vnpay?<query>"` answers `{"RspCode":"02",...}` (already confirmed), a new `DUPLICATE` row appears, nothing else changes. Change one digit of `vnp_Amount` and send it again: answer `{"RspCode":"97",...}`, a `REJECTED` row, nothing changes.
+6. Cancel the transaction (`POST /transactions/{id}/cancel`): the payment goes `REFUND_PENDING`, the log shows the refund call, then `REFUNDED`, and the ledger has the `REFUND_REQUEST` and `REFUND_SETTLE` journals.
+
+**Troubleshooting.**
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| A real IPN answers `97` | The hash input differs: URL-encoding of the values, the sort order, or the secret | Compare `vnp_SecureHash` with the one computed from the stored `raw_payload`; check `VNPAY_HASH_SECRET` |
+| IPN answers `01` | `vnp_TxnRef` is not one of our payment codes (another terminal, or the payment was made on another database) | Pay again from a payment created by this backend |
+| No IPN at all | Wrong IPN URL in the portal, or the tunnel is down | Open `https://<tunnel>/actuator/health`; fix the portal URL |
+| `503 GATEWAY_UNAVAILABLE` on querydr or refund | VNPAY timeout or `VNPAY_API_URL` wrong | The jobs retry; check the URL |
+
+### 10.3 Without a provider account: the SANDBOX provider
+
+`SANDBOX` (enabled by default locally, never in production) answers like a provider without leaving the machine: the `paymentUrl` is a placeholder, nothing is paid, and you play the provider's part by sending the callback yourself, signed with `PAYMENT_SANDBOX_SECRET` (HMAC-SHA256 of the raw body, hex):
+
+```sh
+BODY='{"orderId":"<gatewayOrderId from GET /payments/{id}>","transactionNo":"SBX-1","amount":510000,"status":"PAID"}'
+SIG=$(printf '%s' "$BODY" | openssl dgst -sha256 -hmac "local-sandbox-callback-secret" | sed 's/^.* //')
+curl -s -X POST http://localhost:8080/api/v1/payments/webhooks/sandbox -H "Content-Type: application/json" \
+  -H "X-Sandbox-Signature: $SIG" -d "$BODY"
+```
+
+Expect `{"result":"APPLIED"}` and the payment `SUCCEEDED_HELD`; the same command again answers `{"result":"DUPLICATE"}`; a wrong signature answers `401` with `{"result":"REJECTED"}`. `"status":"FAILED"` marks the payment FAILED. Refunds through SANDBOX complete at once.
+
+### 10.4 VietQR (FR-PM-03)
+
+Scan the QR of `POST /transactions/{id}/payments/vietqr` (render `qrPayload` as a QR code, for example with any online QR generator or `qrencode -t ansiutf8 "<qrPayload>"`) with two Vietnamese banking apps (FR-PM-03 acceptance): both must fill the bank, the account, the amount and the memo `HL-<code>`. No money needs to move: cancel in the bank app.
+
+**Verified.** 2026-12-01, in the payment worktree: `openssl rand -base64 32` produces a 44-character key that the cipher accepts (`AccountNumberCipherTests` uses keys of the same shape); the automated tests cover encryption, masking, the log scan, signed VNPAY and SANDBOX callbacks, replays and forgeries. **Not run yet:** the manual steps of 10.1 to 10.4 against a running backend (`bootRun` was not started in this worktree because its ports are shared with a parallel worktree; the main session runs them at merge time), a real VNPAY sandbox payment (needs your VNPAY sandbox account, register PM-W4), the tunnel, and scanning a QR with banking apps (needs phones).
