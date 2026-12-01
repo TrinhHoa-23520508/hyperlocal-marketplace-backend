@@ -23,7 +23,10 @@ public class NightlyRecomputeJob {
 
 	static final String AT_3_AM = "0 0 3 * * *";
 
-	private static final UUID BEFORE_ALL = new UUID(Long.MIN_VALUE, Long.MIN_VALUE);
+	/**
+	 * The smallest uuid in PostgreSQL's unsigned byte order.
+	 */
+	private static final UUID BEFORE_ALL = new UUID(0, 0);
 
 	private final UserTradeStatsRepository stats;
 

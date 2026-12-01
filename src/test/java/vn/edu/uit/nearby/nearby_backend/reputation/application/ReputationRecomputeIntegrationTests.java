@@ -218,6 +218,34 @@ class ReputationRecomputeIntegrationTests extends ReputationTestSupport {
 			.single()).isEqualTo("NEW");
 	}
 
+	@Test
+	@DisplayName("NT-W3, D9: completion invites both parties once; a published review notifies the reviewee")
+	void reviewNotifications() {
+		UUID transactionId = completedTransaction(buyer, seller);
+		await().atMost(ASYNC)
+			.until(() -> notifications(buyer, "REVIEW_INVITE") == 1 && notifications(seller, "REVIEW_INVITE") == 1);
+
+		reviews.submit(buyer, transactionId, new ReviewDraft(5, List.of(), true, null));
+		reviews.submit(seller, transactionId, new ReviewDraft(4, List.of(), true, null));
+
+		await().atMost(ASYNC)
+			.until(() -> notifications(seller, "REVIEW_PUBLISHED") == 1
+					&& notifications(buyer, "REVIEW_PUBLISHED") == 1);
+		assertThat(jdbc.sql("SELECT deep_link FROM notifications WHERE recipient_id = :u AND type = 'REVIEW_INVITE'")
+			.param("u", buyer)
+			.query(String.class)
+			.single()).isEqualTo("app://transactions/" + transactionId);
+		assertThat(notifications(buyer, "REVIEW_INVITE")).isOne();
+	}
+
+	private long notifications(UUID user, String type) {
+		return jdbc.sql("SELECT count(*) FROM notifications WHERE recipient_id = :u AND type = :t")
+			.param("u", user)
+			.param("t", type)
+			.query(Long.class)
+			.single();
+	}
+
 	private long penaltyRows(UUID user) {
 		return jdbc.sql("SELECT count(*) FROM reputation_penalties WHERE user_id = :u")
 			.param("u", user)

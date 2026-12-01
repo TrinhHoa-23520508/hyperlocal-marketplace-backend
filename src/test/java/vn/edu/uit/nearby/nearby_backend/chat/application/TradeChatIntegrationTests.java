@@ -82,7 +82,8 @@ class TradeChatIntegrationTests extends TradeTestSupport {
 	}
 
 	@Test
-	@DisplayName("FR-CH-08: accept, handover, receipt that completes: four messages, no separate receipt message")
+	@DisplayName("FR-CH-08: accept, handover, receipt that completes: four messages, no separate receipt message; "
+			+ "completion invites both to review (NT-W3)")
 	void completionPostsOneMessagePerTransition() {
 		UUID listing = activeListing(seller);
 		Transaction offer = offers.offer(buyer, listing, 450_000, null, null);
@@ -95,10 +96,10 @@ class TradeChatIntegrationTests extends TradeTestSupport {
 					"TRANSACTION_ACCEPTED", "HANDOVER_CONFIRMED", "TRANSACTION_COMPLETED"));
 		await().atMost(WAIT)
 			.untilAsserted(() -> assertThat(notifications(buyer)).containsExactlyInAnyOrder("OFFER_ACCEPTED",
-					"HANDOVER_CONFIRMED", "TRANSACTION_COMPLETED"));
+					"HANDOVER_CONFIRMED", "TRANSACTION_COMPLETED", "REVIEW_INVITE"));
 		await().atMost(WAIT)
 			.untilAsserted(() -> assertThat(notifications(seller)).containsExactlyInAnyOrder("OFFER_RECEIVED",
-					"TRANSACTION_COMPLETED"));
+					"TRANSACTION_COMPLETED", "REVIEW_INVITE"));
 	}
 
 	@Test
