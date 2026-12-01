@@ -16,4 +16,10 @@ public interface TransactionLookup {
 	 */
 	long completedCount(UUID userId);
 
+	/**
+	 * The same count per role, for the reputation tier (FR-RP-08) and
+	 * {@code user_trade_stats} (reputation plan D4).
+	 */
+	CompletedCounts completedCounts(UUID userId);
+
 }

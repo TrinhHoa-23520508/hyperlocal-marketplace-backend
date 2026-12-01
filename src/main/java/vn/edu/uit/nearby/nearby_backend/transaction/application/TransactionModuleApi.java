@@ -19,6 +19,7 @@ import vn.edu.uit.nearby.nearby_backend.listing.ListingLookup;
 import vn.edu.uit.nearby.nearby_backend.listing.OpenOfferCounts;
 import vn.edu.uit.nearby.nearby_backend.listing.OpenTransactionCheck;
 import vn.edu.uit.nearby.nearby_backend.listing.SellerTradeHistory;
+import vn.edu.uit.nearby.nearby_backend.transaction.CompletedCounts;
 import vn.edu.uit.nearby.nearby_backend.transaction.TransactionHold;
 import vn.edu.uit.nearby.nearby_backend.transaction.TransactionLookup;
 import vn.edu.uit.nearby.nearby_backend.transaction.TransactionPaymentStatus;
@@ -146,6 +147,13 @@ public class TransactionModuleApi implements OpenTransactionCheck, SellerTradeHi
 		return transactions.countByPartyAndStatus(userId, TransactionStatus.COMPLETED);
 	}
 
+	@Override
+	@Transactional(readOnly = true)
+	public CompletedCounts completedCounts(UUID userId) {
+		return new CompletedCounts(transactions.countByBuyerIdAndStatus(userId, TransactionStatus.COMPLETED),
+				transactions.countBySellerIdAndStatus(userId, TransactionStatus.COMPLETED));
+	}
+
 	/**
 	 * TX-W1, TX-W3: holding an already held transaction changes nothing.
 	 */
@@ -184,7 +192,7 @@ public class TransactionModuleApi implements OpenTransactionCheck, SellerTradeHi
 	private static TransactionSnapshot snapshotOf(Transaction t) {
 		return new TransactionSnapshot(t.getId(), t.getListingId(), t.getBuyerId(), t.getSellerId(),
 				t.getStatus().name(), t.getListPrice(), t.getCurrentPrice(), t.getPaymentMethod().name(),
-				t.getPaymentStatus(), t.isOnHold(), t.getVersion());
+				t.getPaymentStatus(), t.isOnHold(), t.getVersion(), t.getCompletedAt(), t.isAutoConfirmed());
 	}
 
 }

@@ -20,6 +20,7 @@ import vn.edu.uit.nearby.nearby_backend.listing.OpenOfferCounts;
 import vn.edu.uit.nearby.nearby_backend.listing.OpenTransactionCheck;
 import vn.edu.uit.nearby.nearby_backend.listing.SellerTradeHistory;
 import vn.edu.uit.nearby.nearby_backend.support.IntegrationTest;
+import vn.edu.uit.nearby.nearby_backend.transaction.CompletedCounts;
 import vn.edu.uit.nearby.nearby_backend.transaction.TransactionHold;
 import vn.edu.uit.nearby.nearby_backend.transaction.TransactionLookup;
 import vn.edu.uit.nearby.nearby_backend.transaction.TransactionPaymentStatus;
@@ -196,6 +197,24 @@ class TransactionModuleApiIntegrationTests extends TradeTestSupport {
 		assertThatThrownBy(() -> paymentStatus.record(accepted.getId(), "PAID"))
 			.isInstanceOf(IllegalArgumentException.class);
 		assertCode(() -> paymentStatus.record(UUID.randomUUID(), "NONE"), "TRANSACTION_NOT_FOUND");
+	}
+
+	@Test
+	@DisplayName("Reputation D4: a COMPLETED snapshot carries completedAt and autoConfirmed; counts per role")
+	void completionFactsForReputation() {
+		Transaction accepted = acceptedOffer();
+		assertThat(lookup.find(accepted.getId()).orElseThrow().completedAt()).isNull();
+
+		completion.confirm(seller, TradeRole.SELLER, accepted.getId(), null, null);
+		completion.confirm(buyer, TradeRole.BUYER, accepted.getId(), null, null);
+
+		TransactionSnapshot completed = lookup.find(accepted.getId()).orElseThrow();
+		assertThat(completed.isCompleted()).isTrue();
+		assertThat(completed.completedAt()).isNotNull();
+		assertThat(completed.autoConfirmed()).isFalse();
+		assertThat(lookup.completedCounts(buyer)).isEqualTo(new CompletedCounts(1, 0));
+		assertThat(lookup.completedCounts(seller)).isEqualTo(new CompletedCounts(0, 1));
+		assertThat(lookup.completedCounts(seller).total()).isEqualTo(lookup.completedCount(seller));
 	}
 
 	private void holdTwice(UUID transactionId, UUID moderator) {

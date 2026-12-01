@@ -82,6 +82,10 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
 
 	boolean existsBySellerIdAndStatus(UUID sellerId, TransactionStatus status);
 
+	long countByBuyerIdAndStatus(UUID buyerId, TransactionStatus status);
+
+	long countBySellerIdAndStatus(UUID sellerId, TransactionStatus status);
+
 	@Query("""
 			SELECT t.listingId AS listingId, count(t) AS offers FROM Transaction t
 			WHERE t.listingId IN :listingIds AND t.status = vn.edu.uit.nearby.nearby_backend.transaction.domain.TransactionStatus.OFFERED
