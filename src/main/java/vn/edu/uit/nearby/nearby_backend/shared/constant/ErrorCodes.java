@@ -156,6 +156,40 @@ public final class ErrorCodes {
 
 	public static final String BUMP_LIMIT_REACHED = "BUMP_LIMIT_REACHED";
 
+	public static final String VERSION_CONFLICT = "VERSION_CONFLICT";
+
+	public static final String TRANSACTION_NOT_FOUND = "TRANSACTION_NOT_FOUND";
+
+	public static final String LISTING_NOT_AVAILABLE = "LISTING_NOT_AVAILABLE";
+
+	public static final String LISTING_AREA_EXPIRED = "LISTING_AREA_EXPIRED";
+
+	public static final String OFFER_ALREADY_OPEN = "OFFER_ALREADY_OPEN";
+
+	public static final String INVALID_OFFER_PRICE = "INVALID_OFFER_PRICE";
+
+	public static final String TRANSACTION_NOT_OFFERED = "TRANSACTION_NOT_OFFERED";
+
+	public static final String TRANSACTION_ALREADY_ACCEPTED = "TRANSACTION_ALREADY_ACCEPTED";
+
+	public static final String LISTING_ALREADY_RESERVED = "LISTING_ALREADY_RESERVED";
+
+	public static final String TRANSACTION_NOT_ACCEPTED = "TRANSACTION_NOT_ACCEPTED";
+
+	public static final String CONFIRMATION_RECORDED = "CONFIRMATION_RECORDED";
+
+	public static final String DISPUTE_OPEN = "DISPUTE_OPEN";
+
+	public static final String SALE_DENY_WINDOW_CLOSED = "SALE_DENY_WINDOW_CLOSED";
+
+	public static final String COUNTERPART_UNAVAILABLE = "COUNTERPART_UNAVAILABLE";
+
+	public static final String NOT_A_CHAT_PARTNER = "NOT_A_CHAT_PARTNER";
+
+	public static final String APPOINTMENT_NOT_FOUND = "APPOINTMENT_NOT_FOUND";
+
+	public static final String INVALID_APPOINTMENT_STATE = "INVALID_APPOINTMENT_STATE";
+
 	private ErrorCodes() {
 	}
 

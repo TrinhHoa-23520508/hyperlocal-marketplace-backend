@@ -1,0 +1,215 @@
+# Plan: Moderation (`moderation`) and R1 Admin Console backend
+
+Version 1 (2026-12-01). Status: **approved 2026-12-01** (D1–D18 accepted as recommended, DEC-MD-1). No production code yet.
+
+Sources (SOT, re-read at the start of every phase): `ch3_features.tex` group "Kiểm duyệt và an toàn" (l. 3370–3662: `tab:sr-md`, `tab:sm-moderation`, `tab:frlist-md`, FR-MD-01..10) and "Admin Console và nền tảng" (l. 3663–3938: `tab:sr-ad`, FR-AD-01..10); `ch3_tail.tex` CRUD matrix, state summary (l. 33–56), access matrix `tab:perm-admin` (l. 57–81), error catalogue `sec:errors`; `ch4_dd.tex` moderation (l. 691–832), identity `users`/`refresh_tokens`/`user_roles` (l. 104–181), platform `audit_log` (l. 883–975); `ch4_tail.tex` `tab:params`, retention, `tab:reports`, `tab:audit`, `tab:schema-delta`; `appC.tex` UC list + full specs UC-SP-01 (l. 385), UC-AD-02 (l. 403), UC-AD-06 (l. 421) and `fig/src/uc_*_seq.puml`; `appB.tex` events (l. 16, 36–39) and jobs; `appF.tex` OI-07; `appG.tex` BR-01, 05, 11, 13, 14, 15; `ch5.tex` A34–A36, W01–W16, `tab:ratelimits`; `ch6.tex` NFR-12, NFR-30, deployment l. 352–355. Related FRs read: FR-TX-09, 11, 15; FR-PM-08, 09; FR-RP-11; FR-CH-12; FR-ID-19.
+
+## 1. Scope
+
+| FR | Name | Prio / Rel. | In scope |
+|---|---|---|---|
+| FR-MD-01 | Báo cáo vi phạm | S / R1 | Yes (UC-SP-01, A34) |
+| FR-MD-02 | Hàng đợi báo cáo | S / R1 | Yes (UC-AD-02, W03) |
+| FR-MD-03 | Phạt từ báo cáo được chấp nhận (−5 once) | S / R1 | Yes (moderation side; the score change is Reputation's, MD-W1) |
+| FR-MD-05 | Xử phạt WARNING / SUSPENSION 1-7-30 / PERMANENT_BAN | S / R1 | Yes (UC-AD-04, W05/W06), takes over identity's lock/suspend |
+| FR-MD-06 | Kháng nghị (14 days, other moderator) | S / R1 | Yes (UC-SP-04, UC-AD-05, A36, W06) |
+| FR-MD-07 | Tranh chấp TRANSACTION/REVIEW/NO_SHOW/PAYMENT | S / R1 | Yes (UC-SP-02/03, UC-AD-06, A35, W07) |
+| FR-MD-09 | User 360 | S / R1 | Yes (UC-AD-07, W05) |
+| FR-MD-04, 08, 10 | Listing review queue, keyword rules, reason catalogue editing | S,S,C / R2 | **No** (LS-W10 stays open; `content_flags`, `prohibited_keywords` not created) |
+| FR-AD-01 | Admin login with TOTP, 8 h session, 30 min idle | M / R1 | Yes (UC-AD-01, W01) |
+| FR-AD-02 | RBAC MODERATOR/FINANCE/SUPPORT/SUPER_ADMIN | M / R1 | Yes (UC-AD-17, W16) |
+| FR-AD-03 | Append-only audit log, 12 months, searchable | M / R1 | Yes (UC-AD-16, W15) |
+| FR-AD-04 | Statistics | C / R1 | Yes, last (UC-AD-15, W02); confirm (D14) |
+| FR-AD-09 | Finance operations | S / R1 | Yes, by closing PM-W2 on Payment's endpoints (UC-AD-08, W08) |
+| FR-AD-05..08, 10 | Categories, parameters, notices/FAQ, tickets, reconciliation | C / R2 | No |
+
+- **UC (R1):** SP-01..04; AD-01, 02, 04, 05, 06, 07, 08, 15, 16, 17. **Out:** SP-05/06, AD-03, 09..14, SY-09.
+- **Screens:** A34, A35, A36 (Android); W01, W02, W03, W05, W06, W07, W08, W15, W16 (R1 per `tab:sr-ad` text). W04, W09–W14 R2.
+- **Tables (V20 moderation):** `report_reasons`, `reports`, `disputes`, `dispute_evidence`, `sanctions`, `appeals` (+ `evidence_images`, D9). **(V21 admin):** `user_roles`, `users.totp_secret_enc`, `users.last_active_at`, `refresh_tokens.client_type`, `audit_log` rebuilt to the dictionary (+ `user_activity_days`, D13).
+- **Parameters (`tab:params`, verbatim):** `report.max_per_day` = 10; `report.duplicate_window_hours` = 24; `dispute.window_days` = 7; `appeal.window_days` = 14; `audit.retention_months` = 12. (`moderation.flag_retention_months` = 24 is R2, not seeded.) None is seeded today. Admin session 8 h / 30 min and the admin login lockout are FR-AD-01 text and FR-ID-03 (`login.max_failed` 5 / 15 min), not `tab:params` keys; kept in `IdentityProperties`.
+- **Error codes (`sec:errors`):** `REPORT_DUPLICATE` 409, `SELF_REPORT_NOT_ALLOWED` 422, `RATE_LIMITED` 429, `REASON_REQUIRED` 422, `VERSION_CONFLICT` 409 (exists), `ADMIN_TARGET_FORBIDDEN` 403, `SAME_OPERATOR_FORBIDDEN` 403, `PAYMENT_ALREADY_RELEASED` 409 (Payment owns), `DISPUTE_OPEN` 409 (exists), `ACCESS_DENIED` 403 (exists), `INVALID_CREDENTIALS` 401 (exists). Names chosen where the SRS says only "409/404" (R-readings): `DISPUTE_WINDOW_CLOSED` 409, `APPEAL_WINDOW_CLOSED` 409, `APPEAL_EXISTS` 409, `REPORT_NOT_FOUND`, `DISPUTE_NOT_FOUND`, `SANCTION_NOT_FOUND`, `APPEAL_NOT_FOUND` 404, `INVALID_REPORT_ACTION` 422, `LAST_SUPER_ADMIN` 409, `TOTP_ENROLLMENT_REQUIRED` 403, `ADMIN_SESSION_REQUIRED` 403.
+- **Events produced (appB l. 16, 36–38):** `ReportCreated`, `ReportUpheld`, `DisputeOpened`, `DisputeResolved`, `AppealDecided`; plus (R-readings) `ReportDismissed`, `SanctionIssued`, `DisputeWithdrawn`. `UserSanctioned`/`SanctionLifted` stay **identity** records published by identity on moderation's call (D1). **Consumed:** identity `AccountDeleted`, listing `ListingStatusChanged` (DELETED → auto-dismiss OPEN reports).
+- **Jobs:** sanction expiry (`tab:sm-moderation` "ACTIVE → EXPIRED"), every 5 min, no appB code; audit retention daily 03:15 `Asia/Ho_Chi_Minh` (FR-AD-03 12 months); evidence-image orphan cleanup hourly (D9). No ShedLock yet (X-W2): all safe to run twice.
+
+## 2. Current state and gaps
+
+| Item | Exists | Gap |
+|---|---|---|
+| `reports`, `disputes`, `report_reasons` (V2) | Stale, empty, unused by code (only `DeepLink` names the screen) | `tab:schema-delta` "Chưa áp dụng", OI-07: no REVIEW target, wrong statuses, no `target_snapshot`, `evidence_keys`, `penalty_applied`, `type`, `appointment_id`, `payment_id`, `withdrawn_at`, `version` on reports. **V20 drops and recreates** (like V14 for listing). 5 of 8 reason codes seeded (V8) |
+| Sanctions | `identity.application.admin.UserAdministrationServiceImpl` lock/suspend/unlock on `users.status`, reason only in `audit_log.detail`; `SuspensionExpiryJob`; `SanctionType {SUSPENSION, BAN}`; events `UserSanctioned`, `SanctionLifted` with listeners in listing, transaction, chat | No `sanctions`/`appeals` tables, no WARNING, no report link, no appeal. Error codes `CANNOT_LOCK_OWN_ACCOUNT`/`CANNOT_LOCK_ADMIN` are catalogue aliases of `ADMIN_TARGET_FORBIDDEN` |
+| `audit_log` (V2) | `AuditLogEntry` (`actor_id`, enum `action`, `target_type`, UUID `target_id`, `detail` jsonb) written by identity | Dictionary: PK (`id`, `created_at`), `actor_roles`, `target_id` varchar(40), `before`/`after`, `reason`, `ip` inet, `user_agent`, `request_id`; no append-only guard; no read API (W15); not reachable from other modules (moderation and payment must write in **their** transaction) |
+| Admin auth | `users.role` USER/ADMIN, bootstrap admin from env, admin logs in through `/auth/login` (identity-api F13) | No TOTP, no `user_roles`, no `client_type`, no 8 h/30 min policy, no staff management, no forced password change (ch6 l. 355) |
+| Paths | `ApiPaths.ADMIN_BASE` = `/api/v1/admin`, `hasRole('ADMIN')` | SRS says `/api/admin/v1` (R1-reading R1 keeps the code) |
+| Listing | `listing.ListingModeration.remove` (LS-W9 hook), detail `actions` | No Report action (LS-W8) |
+| Chat | `chat.ReportableMessages` facade (CH-W2); CH-W3 shape only; `NotificationType` REPORT_RESULT, DISPUTE_UPDATE, APPEAL_RESULT, SANCTION_* (NT-W4 catalogue) | Direction must flip to stay cycle-free (D2) |
+| Transaction | `TransactionHold.hold/resume`, `on_hold`; contest no-show holds and sets appointment DISPUTED; `TradeActions` has no REPORT_PROBLEM | No way to settle a held transaction from a dispute (cancel/complete), no way to settle a contested no-show (MD-W2) |
+| Payment (parallel) | Planned `payment.RefundRequests.request(transactionId, reason, requestedBy)` (PM-W1), `FinanceOperations` + `/api/v1/admin/payments|refunds|payouts` for role ADMIN (PD-10, PM-W2) | Needs FINANCE role and staff audit |
+| Reputation (parallel) | Assumed facade `reputation.ReviewModeration` (read/hide/restore) | −5 per upheld report, dispute freeze, penalty reversal need a facade too (MD-W1) |
+
+## 3. Module layout and dependencies
+
+**Decision D1 (recommended): sanctions move to `moderation`; account effects stay in `identity`.** `moderation` owns `sanctions`, `appeals`, WARNING, the report link and expiry of the record. Identity keeps `users.status`, session revocation and the events, through a new identity facade `identity.AccountSanctions` (`suspend(userId, until, sanctionId)`, `ban(userId, sanctionId)`, `restore(userId, sanctionId)`; `Propagation.MANDATORY`, publishes `UserSanctioned`/`SanctionLifted` in the caller's transaction). *Why:* appB l. 16 names moderation as producer and identity as consumer, but identity listening to moderation creates a cycle (moderation needs identity); listing and transaction already listen to the identity records and may not depend on moderation (listing ← moderation via `ListingModeration`). So the decision is taken in moderation, the effect is applied and announced by identity — same outcome, no cycle. The old `/admin/users/{id}/lock|suspend|unlock` endpoints are **retired** (no admin web exists yet; breaking note in `identity-api.md`). Identity's 403 `ACCOUNT_SUSPENDED/BANNED` body gets the reason and sanction id from a new identity SPI `identity.SanctionDetails` implemented by moderation (default: today's audit-log reason).
+
+**Decision D2 (recommended): chat stays last; moderation does not call chat.** Chat listens to moderation events (NT-W4, like NT-W1). `chat.ReportableMessages` (CH-W2) moves to `moderation.ReportedMessages` (SPI, same records), and CH-W3 becomes SPI `moderation.TradeTranscripts`; both implemented in `chat.application` (pattern of `transaction.ChatPartners`). Alternative: moderation calls chat facades and chat exposes a public notifier — rejected: breaks the "chat is last" rule of reference 04 and the shipped NT-W4 listener pattern.
+
+**Decision D3: admin pieces stay in `identity`** (TOTP, `user_roles`, staff accounts, audit log, statistics composition). The permission matrix (`AdminRole`, `AdminPermission`, role → permissions) lives in `shared.security` so payment and moderation controllers can annotate `@PreAuthorize`. Audit writes go through a new identity facade `identity.AdminAudit.record(AuditRecord)` (`MANDATORY`, so FR-AD-03 "rollback khi ghi audit lỗi" holds). Request metadata (IP, user agent, request id, actor roles) is captured once by a `shared.web` filter for `/admin/**`. Statistics: identity SPI `identity.StatisticsSource` implemented by identity, areaverification, listing, transaction, payment, reputation, moderation (default: absent source → 0, FR-AD-04 "Không có dữ liệu: giá trị 0"). No new `admin` module is needed.
+
+```
+identity ◄─ areaverification ◄─ listing ◄─ transaction ◄─ payment
+   ▲              ▲                 ▲           ▲   ▲          ▲
+   │              │                 │           │   └ reputation (calls listing SellerScores)
+   └──────────────┴──── moderation ─┴───────────┴───────┴──────┘   (calls facades only)
+                             ▲
+                           chat (+notification): listens to moderation events,
+                                 implements moderation.ReportedMessages / TradeTranscripts
+SPIs implemented upstream by moderation: identity.SanctionDetails, identity.StatisticsSource
+```
+
+`moderation` `allowedDependencies = { "shared", "identity", "areaverification", "listing", "transaction", "payment", "reputation" }`. `chat` adds `"moderation"`. Nothing upstream imports moderation (no listener in identity, listing, transaction, payment or reputation). Reputation never listens to moderation: moderation calls `reputation.ReviewModeration` and `reputation.ModerationPenalties` (MD-W1). Payment gets dispute refunds through Transaction (`TransactionCancelled`, as planned in payment-plan l. 50) or `RefundRequests` (PM-W1). `ModularityTests` proves it.
+
+## 4. Decisions to confirm
+
+| # | Question | Recommendation | Why (SRS) |
+|---|---|---|---|
+| D1 | Who owns sanctions | Section 3: moderation owns records; identity applies via `AccountSanctions`, keeps events; retire identity lock/suspend/unlock endpoints | OI-07, appB l. 16, FR-MD-05, cycle rule |
+| D2 | Chat ↔ moderation direction | Section 3: chat depends on moderation; move `ReportableMessages` into moderation as SPI | 04 "chat last", NT-W4 |
+| D3 | Home of admin features | Section 3: identity + `shared.security` matrix + SPIs; no `admin` module | FR-AD-02 "ma trận quyền là mã" |
+| D4 | How a SUSPENDED/BANNED user appeals (cannot log in, access matrix; A36) | Correct password → 403 body adds `sanctionId`, `appealDeadline` and a 30-min `appealToken` (JWT scope `APPEAL`) valid only on `GET /sanctions/{id}` and `POST /sanctions/{id}/appeal`; WARNING appeals with a normal session | `ch3_tail` access matrix row SUSPENDED/BANNED, FR-ID-19, FR-MD-06 |
+| D5 | Contested no-show and "Có vấn đề với món hàng" entry points | One user action = one dispute: A22 buttons call `POST /disputes` (type NO_SHOW / TRANSACTION); moderation calls transaction (`contestNoShow` via facade, `hold`) in the same DB transaction. Remove `POST /appointments/{id}/contest-no-show` before T6 publishes it | FR-TX-09, FR-TX-11, FR-MD-07 "kèm bằng chứng" (a contest without description/evidence cannot fill `disputes.description` NN) |
+| D6 | Dispute window anchor ("trong 7 ngày") | TRANSACTION/PAYMENT: while ACCEPTED, or ≤ 7 d after COMPLETED/CANCELLED; REVIEW: ≤ 7 d after the review is published; NO_SHOW: inside the transaction's 48 h contest window | FR-MD-07, `dispute.window_days`; SRS silent on the anchor |
+| D7 | Two-person rule storage (UC-AD-06 steps 5–7 "lưu đề xuất") | Add to `disputes`: `proposed_outcome`, `proposed_actions`, `proposed_note`, `proposed_by`, `proposed_at`, `approved_by`, `approved_at` (deviation from the dictionary) | Dictionary has no proposal columns |
+| D8 | Report penalty with several upheld reports on one target (A1 bulk) | Literal FR-MD-03: −5 per upheld report, `penalty_applied` per report. Alternative: one −5 per (target, bulk decision) | FR-MD-03 "đúng một lần cho mỗi báo cáo" vs. fairness |
+| D9 | Evidence images | `POST /evidence-images` presigned PUT → `shared.image` pipeline (EXIF stripped, `dispute_evidence.object_key` "đã làm sạch") → key; table `evidence_images` (owner, status) for ownership and hourly orphan cleanup; served only to moderators and the uploader | FR-MD-01 ≤ 3 images, `tab:audit`/retention "ảnh bằng chứng chỉ phục vụ moderator", NFR-31 |
+| D10 | Error code for a missing reason | 422 `REASON_REQUIRED` everywhere (FR-MD-05 says 400) | `sec:errors` + FR-MD-02 + UC-AD-06 E4 |
+| D11 | Admin path | Keep `/api/v1/admin/**` | ADR-17/NFR-30 say `/api/admin/v1`; identity contract already published |
+| D12 | Append-only `audit_log` | Row trigger rejects UPDATE always and DELETE unless `SET LOCAL nearby.audit_purge = 'on'` (set only by the retention job); same app DB user (no second role in R1) | FR-AD-03 acceptance, DEC-TX-15 precedent |
+| D13 | DAU history ("DAU dựa trên `users.last_active_at`" cannot give past days) | `last_active_at` updated ≤ 1/5 min (Redis throttle) **and** insert-if-absent into `user_activity_days(user_id, day)`; DAU = count per day (SQL-verifiable) | FR-AD-04 acceptance "khớp truy vấn SQL" |
+| D14 | Build FR-AD-04 (Could) in R1 | Yes, last phase A3; skip if time is short | `tab:frlist-ad` C/R1 |
+| D15 | Forced password change for staff accounts created by someone else (bootstrap, W16) | Add `users.password_change_required` (deviation); login returns `PASSWORD_CHANGE_REQUIRED` step after TOTP | ch6 l. 355 |
+| D16 | Admin login shape | One call `POST /admin/auth/login {identifier, password, totpCode}`; not enrolled → 403 `TOTP_ENROLLMENT_REQUIRED` + `enrollmentToken` → `POST /admin/auth/totp/enrollment` (secret + otpauth URI) → `POST /admin/auth/totp/enrollment/confirm {code}` → tokens. `/auth/login` stops issuing admin authorities (admin JWTs need `client=ADMIN_WEB`, `mfa=true`, NFR-30) | FR-AD-01 input "Định danh, mật khẩu, mã TOTP" |
+| D17 | Idle timeout reading | Idle = no refresh of an ADMIN_WEB family for 30 min (access TTL 15 min, the console refreshes only on user activity); absolute 8 h from family creation | FR-AD-01 "31 phút bị từ chối" |
+| D18 | Admin API rate limit and IP allowlist (NFR-30 "TBD tại Gate 4") | Login lockout only; optional `app.admin.allowed-cidrs` (empty = all); stricter limits → new row AD-W2 (Platform, like X-W3) | `tab:ratelimits` |
+
+## 5. SRS readings (silent or ambiguous; cite in tests)
+
+- **R1** `SELF_REPORT_NOT_ALLOWED` is 422 (UC-SP-01 E3; FR-MD-01 says 400/422). Daily limit 10 = rolling 24 h per reporter (DEC-LS-7), 429 `RATE_LIMITED` with `Retry-After`. Duplicate = same (reporter, target_type, target_id) inside 24 h, any status.
+- **R2** Target resolution: LISTING via `ListingLookup` (DELETED → 404 E4; REMOVED allowed), USER via `UserSummaries` (DELETED → 404), MESSAGE via `ReportedMessages` (member only, own/SYSTEM refused, 20 previous attached, A1), REVIEW via `ReviewModeration.find`. `target_user_id` = owner/author; the snapshot is the evidence (FR-MD-01 `target_snapshot`).
+- **R3** Anonymity: no endpoint the target can call returns `reporter_id`; notifications to the target never name the report. Test scans A36, notifications, listing detail.
+- **R4** Claim (`OPEN → IN_REVIEW`) and decide both take `version`; a stale one or a re-decision gives 409 `VERSION_CONFLICT` (`ch3_tail` state summary "UPHELD, DISMISSED → 409 VERSION_CONFLICT"). Decide from OPEN is refused (claim first, UC-AD-02 step 2). A3 reassign = audited claim transfer.
+- **R5** Actions per target (FR-MD-02): REMOVE_LISTING only for LISTING, HIDE_REVIEW only for REVIEW, WARN/SUSPEND/BAN for every type (on `target_user_id`), NONE always; otherwise 422 `INVALID_REPORT_ACTION`. SUSPEND needs `durationDays` ∈ {1, 7, 30}. An admin target disables account actions (A4): 403 `ADMIN_TARGET_FORBIDDEN`.
+- **R6** Auto-dismiss (A2, `tab:sm-moderation` "OPEN → DISMISSED khi đối tượng bị xoá"): listeners on `ListingStatusChanged` DELETED and `AccountDeleted` dismiss OPEN reports (system actor, audit row actor NULL); a claim on a vanished target dismisses too.
+- **R7** Notifications: reporter gets REPORT_RESULT on every decision (FR-MD-02 acceptance) through new event `ReportDismissed` plus `ReportUpheld`; the target learns through the action's own notification (SANCTION_*, listing REMOVED) and a new `SANCTION_WARNING` type for WARNING (`SanctionIssued`).
+- **R8** WARNING changes no account status and publishes no `UserSanctioned`; SUSPENSION/PERMANENT_BAN call `AccountSanctions` → `UserSanctioned` → existing listeners (FR-MD-05, BR-14, FR-TX-15). A second active suspension/ban on the same user is refused 409 (one ACTIVE account sanction).
+- **R9** Appeal window 14 d from `starts_at`; one per sanction (UK); reviewer ≠ `issued_by` (app + trigger) → 403 `SAME_OPERATOR_FORBIDDEN`; SANCTION_LIFTED → sanction LIFTED → `AccountSanctions.restore` (listings restored by the existing `SanctionLifted` listener). A moderator may lift directly with a reason (`tab:sm-moderation`).
+- **R10** Expiry: the moderation job turns ACTIVE SUSPENSION with `ends_at ≤ now` into EXPIRED; identity's `SuspensionExpiryJob`/login reactivation keep restoring the account (both idempotent).
+- **R11** One open dispute per object: TRANSACTION/PAYMENT/NO_SHOW per `transaction_id`, REVIEW per `review_id` (partial unique indexes on OPEN/IN_REVIEW); else 409 `DISPUTE_OPEN`. Only a party may open; `against_user_id` = the other party (REVIEW: the review author). A moderator who is a party → 403 `SAME_OPERATOR_FORBIDDEN` (UC-AD-06 E2).
+- **R12** Opening holds: TRANSACTION/PAYMENT/NO_SHOW on an ACCEPTED transaction → `TransactionHold.hold` (FR-TX-09, BR-11); REVIEW → `ModerationPenalties.freeze` (FR-MD-07 "đóng băng ảnh hưởng uy tín"). WITHDRAWN (OPEN only) and RESOLVED_* resume or settle.
+- **R13** Outcome mapping (UC-AD-06 step 7, A1, A2): REFUND on ACCEPTED → transaction CANCELLED (reason DISPUTE, no penalty) → Payment refunds via its `TransactionCancelled` listener; REFUND otherwise → `RefundRequests.request` (409 `PAYMENT_ALREADY_RELEASED` if released, E3, checked again at proposal); RELEASE → transaction completed by dispute → normal release; neither → resume. NO_SHOW UPHELD (contester right) → no-show voided, no penalty; REJECTED → `NoShowConfirmed` (−2 by Reputation). RESTORE_SCORE → `ModerationPenalties.reverse` and `reputation_reversed = true`; HIDE_REVIEW → `ReviewModeration.hide`; APPLY_PENALTY → a sanction on `against_user_id` (UC-AD-04). REFUND/RELEASE need FINANCE approval by another person (D7).
+- **R14** User 360 (FR-MD-09): every open writes one `USER_360_VIEWED` audit row; dispute transcript reads write `DISPUTE_TRANSCRIPT_VIEWED` (`tab:audit`). Exact coordinates come from a new area facade and exist only until UC-SY-11 purges them (90 days); never logged.
+- **R15** Every W03–W16 command writes exactly one audit row in its transaction; reads write none except R14. A refused role attempt is an application log line (FR-AD-02 "ghi log"), not an audit row.
+- **R16** Admin login: wrong password or wrong TOTP → the same 401 `INVALID_CREDENTIALS`; failures count toward the FR-ID-03 lockout; a TOTP step already used is refused (replay); accepted drift ±1 step (30 s).
+- **R17** RBAC: SUPER_ADMIN holds every permission; existing ADMIN accounts get SUPER_ADMIN in V21; `users.role = ADMIN` ⇔ ≥ 1 `user_roles` row; changing roles revokes the account's ADMIN_WEB sessions; removing or disabling the last SUPER_ADMIN → 409 `LAST_SUPER_ADMIN`. FINANCE alone acts on W07 money approvals; MODERATOR decides.
+
+## 6. Waits for other modules
+
+New rows (copy to the register in `references/01-project-status.md`, status *Planned*, and to roadmap §6/§5):
+
+| ID | Waiting feature | Waits for | Stand-in | Hook | Closed by |
+|---|---|---|---|---|---|
+| MD-W1 | FR-MD-03 −5 per upheld report; FR-MD-07 freeze/restore score; FR-RP-11 hide review | Reputation (parallel plan) | `penalty_applied` stays false, REVIEW reports/disputes refused 422 until present | Facades `reputation.ReviewModeration` (find/hide/restore) and `reputation.ModerationPenalties` (`applyReportPenalty(reportId, userId)` idempotent by report, `freeze/unfreeze(disputeId, transactionId)`, `reverse(transactionId, kind)`) | Reputation (facades) + Moderation M3 (calls) |
+| MD-W2 | UC-AD-06 step 7 / A1: settle a held transaction (cancel, complete, resume) and a contested no-show | Transaction (built; facade extension) | Disputes can only resume | `TransactionHold.settle(transactionId, DisputeSettlement, moderatorId, reason)`, `TransactionHold.openNoShowContest/settleNoShow(appointmentId, confirmed)` | Moderation M3 (edits transaction root) |
+| MD-W3 | FR-MD-09 area verification history and device signals on W05 | Area (built; facade) | Section hidden | `areaverification.VerificationHistory` | Moderation M3 |
+| AD-W1 | FR-AD-04 metrics per module | Each module | Missing source → 0 | SPI `identity.StatisticsSource` | Admin A3 (all built modules) |
+| AD-W2 | NFR-30 stricter admin API limits, IP allowlist values | Platform ("TBD Gate 4") | Login lockout only, allowlist empty | `RateLimiter`, `app.admin.allowed-cidrs` | Platform task |
+
+Rows this plan closes: **CH-W2** (M3, SPI move + `ReportFlowIntegrationTests` MESSAGE case), **CH-W3** (M3, `TradeTranscripts` + audited read), **LS-W8 Report part** (M3, listing detail `actions` gains REPORT for signed-in non-owners), **LS-W9** (M2, REMOVE_LISTING action calls `ListingModeration.remove`), **TX-W1** (M3, `TradeActions.REPORT_PROBLEM` + `POST /disputes` TRANSACTION holds), **TX-W2** (M3, outcomes R13), **TX-W3** (M3, NO_SHOW dispute, D5), **PM-W1** (M3, REFUND path R13, `PAYMENT_ALREADY_RELEASED`), **PM-W2** (A2, FINANCE permission + staff audit on Payment's admin endpoints, CSV totals test), **NT-W4** (M3, chat listeners for `ReportUpheld/ReportDismissed`, `SanctionIssued`, `AppealDecided`, `DisputeOpened/Resolved/Withdrawn`). Not closed: LS-W10 (R2).
+
+Preconditions: M2/M3 money paths need Payment P3 (`RefundRequests`); REVIEW paths need Reputation R3 (MD-W1). If either is late, ship the rest and keep MD-W1/PM-W1 *Open* with the stand-ins above.
+
+## 7. Endpoints (Phase M4 / A3)
+
+User (`/api/v1`, ROLE_USER unless noted): `GET /report-reasons?targetType=` (A34), `POST /reports` 201, `GET /reports/mine` (reporter status only), `POST /evidence-images` 201, `POST /disputes` 201 (A35/A22), `GET /disputes`, `GET /disputes/{id}` (parties only, else 404), `POST /disputes/{id}/evidence` 201, `POST /disputes/{id}/withdraw`, `GET /sanctions/mine`, `GET /sanctions/{id}` and `POST /sanctions/{id}/appeal` 201 (USER or APPEAL token, D4).
+
+Admin (`/api/v1/admin`, permission in brackets): reports `GET /reports` (oldest OPEN first; filters status, targetType, reasonId), `GET /reports/{id}`, `POST /reports/{id}/claim {version}`, `POST /reports/{id}/reassign`, `POST /reports/{id}/decision {version, outcome, action, durationDays?, reason}`, `POST /reports/bulk-decision` (A1) [REPORTS_MANAGE]; sanctions `POST /sanctions`, `GET /sanctions`, `POST /sanctions/{id}/lift` [SANCTIONS_MANAGE]; appeals `GET /appeals`, `POST /appeals/{id}/claim`, `POST /appeals/{id}/decision` [SANCTIONS_MANAGE]; disputes `GET /disputes` (PAYMENT with held money first), `GET /disputes/{id}`, `GET /disputes/{id}/transcript` (audited), `POST /disputes/{id}/claim`, `POST /disputes/{id}/evidence`, `POST /disputes/{id}/resolution {version, outcome, actions, note}` [DISPUTES_DECIDE], `POST /disputes/{id}/approve|reject-proposal` [DISPUTES_APPROVE_MONEY]; `GET /users` (exists), `GET /users/{id}/360` [USER_360_VIEW]. Identity admin: `POST /admin/auth/login`, `/admin/auth/totp/enrollment`, `/enrollment/confirm`, `/admin/auth/refresh`, `/admin/auth/logout`, `POST /admin/auth/password` (D15); `GET|POST /admin/staff`, `PUT /admin/staff/{id}/roles`, `POST /admin/staff/{id}/disable|reset-totp` [STAFF_MANAGE]; `GET /admin/audit-log?actorId&action&targetType&targetId&from&to&cursor` [AUDIT_READ]; `GET /admin/statistics?from&to&granularity=DAY|WEEK|MONTH` [STATISTICS_READ]. Payment's `/admin/payments|refunds|payouts` [FINANCE_OPERATE], `Idempotency-Key` on its commands (ch5 l. 134). Every command: `Idempotency-Key` not required by the SRS except W08; `version` where the dictionary has it.
+
+## 8. Phases — Moderation
+
+Each phase: re-read its SRS passages, dependency gate (skill step 13), `./gradlew build` green, then **ask the user before the next phase** (no commits).
+
+**M0 Groundwork.** V20: drop V2 `reports`, `disputes`, `report_reasons`; create the six dictionary tables verbatim (CHECKs, `version`, logical refs commented, `reports.target_user_id <> reporter_id`, `sanctions.issued_by <> user_id`, `duration_days IN (1,7,30)` + NN when SUSPENSION, `ends_at` rule, `appeals.sanction_id` UK, trigger `appeals.reviewed_by <> sanctions.issued_by`, dispute partial unique indexes R11, D7 columns), `evidence_images` (D9); indexes `reports(status, created_at)`, `reports(reporter_id, created_at)`, `reports(target_type, target_id)`, `disputes(status, created_at)`, `sanctions(status, ends_at)`; seed 8 reason codes with `target_types` and `sort_order`; 4 params. `ErrorCodes`, `ApiPaths`, `StorageKeyPrefixes.EVIDENCE`, `moderation/package-info.java`. Test: migration on PostGIS, `ModularityTests`.
+
+**M1 Domain (pure, test-first).**
+
+| Class | Responsibility | Key tests (SRS numbers) |
+|---|---|---|
+| `Report`, `ReportStatus` | `tab:sm-moderation` report rows, claim/decide/auto-dismiss | Every allowed edge; UPHELD/DISMISSED → any = 409 `VERSION_CONFLICT`; decide from OPEN refused; reason blank → `REASON_REQUIRED` |
+| `ReportAction` | R5 compatibility matrix | Table target × action; SUSPEND without 1/7/30 refused |
+| `ReportQuota` | 10/rolling 24 h, duplicate 24 h | 10th accepted, 11th 429; duplicate at 23:59:59 refused, 24:00:00 accepted |
+| `Sanction`, `SanctionType` | WARNING/SUSPENSION/PERMANENT_BAN, `ends_at`, EXPIRED, LIFTED | SUSPENSION 7 d ends `starts_at + 7 d`; WARNING has no end; expire at `ends_at` exactly; lift twice refused |
+| `Appeal`, `AppealWindow` | SUBMITTED → IN_REVIEW → SANCTION_UPHELD/LIFTED | Appeal at 14 d − 1 s accepted, 14 d + 1 s `APPEAL_WINDOW_CLOSED`; second appeal `APPEAL_EXISTS`; reviewer = issuer 403 |
+| `Dispute`, `DisputeStatus`, `DisputeWindow`, `DisputeProposal` | Dispute rows incl. WITHDRAWN, D6 anchors, two-person rule R13/D7 | 7 d − 1 s vs 7 d + 1 s; withdraw only OPEN; money action → stays IN_REVIEW with proposal; approver = proposer or party → 403; reject proposal returns to IN_REVIEW without proposal |
+| `TargetSnapshot` | Immutable JSON evidence per target type | No reporter data inside; MESSAGE holds ≤ 20 previous |
+
+**M2 Application + infrastructure** (JdbcClient or JPA as chat/transaction; Testcontainers).
+- `ReportService` (UC-SP-01 main 1–8, A1, E1–E5): auth → target resolve (R2) → self check → quota → snapshot → save OPEN → `ReportCreated`.
+- `ReportQueue` (UC-AD-02 1–8, A1–A4, E1–E4): list, detail (other reports on target, sanctions, reputation, 360 link), claim, reassign, decide: action (`ListingModeration.remove` → closes **LS-W9**; `ReviewModeration.hide`; `SanctionService.issue`), status, `AdminAudit.record` (one row each, bulk = one per report), `ReportUpheld`/`ReportDismissed`. Internal `@ApplicationModuleListener` on own `ReportUpheld` → `ModerationPenalties.applyReportPenalty` → `penalty_applied = true` (twice-delivered test).
+- `SanctionService` (UC-AD-04): guards (self/admin → `ADMIN_TARGET_FORBIDDEN`, reason), save, `AccountSanctions` for SUSPENSION/BAN, `SanctionIssued`, audit `USER_WARNED/USER_SUSPENDED/USER_BANNED`; `lift`; `SanctionExpiryJob`; implements `identity.SanctionDetails`.
+- `AppealService` (UC-SP-04, UC-AD-05), `DisputeService` (UC-SP-02/03, UC-AD-06: open + hold/freeze, evidence, withdraw, claim, resolve/propose, approve/reject, settle R13), `User360Service` (UC-AD-07), `EvidenceImageService` + orphan job, listeners R6.
+- Tests: services against PostGIS/Redis, every UC A*/E*, jobs via `runAt(Instant)` and `run()`.
+
+**M3 Public API and cross-module edits.** Moderation root: events (records with ids only), SPIs `ReportedMessages`, `TradeTranscripts`. Identity: `AccountSanctions`, `SanctionDetails` SPI + default, appeal token (D4), retire lock/suspend/unlock service methods. Transaction: `TransactionHold.settle`, no-show contest/settle (MD-W2), `TradeActions.REPORT_PROBLEM`, remove `contest-no-show` endpoint (D5). Listing: REPORT in detail `actions` (LS-W8). Area: `VerificationHistory` (MD-W3). Chat: implement the two SPIs (delete `chat.ReportableMessages`), listeners NT-W4 (+ `SANCTION_WARNING` type). Close CH-W2, CH-W3, LS-W8 Report, TX-W1..W3, PM-W1, NT-W4 with the tests in section 10.
+
+**M4 Web.** User controllers (`ReportController`, `DisputeController`, `SanctionController`, `EvidenceImageController`) and admin controllers; `@PreAuthorize` permissions; OpenAPI annotations; API integration tests (2xx, 400, 401, 403/404, each business error, RFC 9457 bodies, no reporter id and no exact coordinate leaks).
+
+**M5 Contract.** `docs/api/moderation-api.md` (flows: FM1 report A34 from A10/A11/A18/A22, FM2 dispute A35, FM3 sanction notice and appeal A36 incl. appeal token, FW3 report queue, FW5 User 360, FW6 sanctions/appeals, FW7 disputes with two-person approval + Mermaid); regenerate `openapi.yml`; Postman `nearby-moderation`; update `docs/prompts/android-user-app.md` (A34–A36), `identity-api.md` breaking note (retired endpoints, F13 replaced), `transaction-api.md` (D5), links in README.
+
+**M6 Done.** Checklist 07, acceptance traceability table (section 10) in this file, status file, register, roadmap §6, final report.
+
+## 9. Phases — Admin Console backend
+
+A0 may run in parallel with M0–M1; **A0 must finish before M2** (audit facade, permissions).
+
+**A0 Groundwork.** V21: `user_roles` (PK user_id+role, CHECK four roles), backfill SUPER_ADMIN for existing ADMIN users; `users.totp_secret_enc bytea`, `users.last_active_at`, `users.password_change_required` (D15); `refresh_tokens.client_type` NN DEFAULT 'ANDROID' CHECK ANDROID/ADMIN_WEB; `audit_log` rebuilt to the dictionary (copy old rows: `detail.reason` → `reason`, rest → `after`; `target_id` text; PK (`id`, `created_at`)) + trigger D12; `user_activity_days` (D13); param `audit.retention_months` = 12. `shared.security.AdminRole/AdminPermission/AdminPermissions` (matrix of `tab:perm-admin`), error codes, env `ADMIN_TOTP_AES_KEY` (32 bytes base64) in `.env.example` and `deploy/.env.example`, `IdentityProperties.admin` (session 8 h, idle 30 min, appeal-token TTL).
+
+**A1 Domain.** `TotpGenerator` (RFC 6238 HMAC-SHA1, 6 digits, 30 s; RFC 6238 appendix B vectors truncated to 6 digits, e.g. T = 59 s → `287082`), `TotpVerifier` (±1 step, replay of the last step refused), `TotpSecretCipher` (AES-256-GCM, random 96-bit IV; round trip, tamper fails), `AdminSessionPolicy` (idle 30:00 accepted / 30:01 and 31:00 refused; absolute 8 h boundary), `AdminPermissions` (parameterized matrix: 4 roles × every W-group of `tab:perm-admin`), `StaffRoles` (last SUPER_ADMIN guard).
+
+**A2 Application + infrastructure.** `AdminAuthService` (UC-AD-01: login, enrollment with the pending secret in Redis 10 min, refresh with `client_type` policy, logout, password change; lockout per FR-ID-03), `StaffAccountService` (UC-AD-17), `AdminAuditService` implementing `identity.AdminAudit` + search (UC-AD-16) + `AuditRetentionJob`, `ActivityTracker` (D13), `StatisticsService` composing `StatisticsSource` (UC-AD-15), and the **PM-W2** switch: Payment's admin endpoints move from ADMIN to `FINANCE_OPERATE`, its audit rows go through `AdminAudit` (coordinate with the Payment track; if Payment already added an audit facade in identity, reuse it).
+
+**A3 Web + security.** `AdminAuthController`, `StaffController`, `AuditLogController`, `StatisticsController`; JWT claims `roles` (incl. admin roles), `client`, `mfa`; an `AuthorizationManager` that requires `client=ADMIN_WEB` and `mfa=true` on `/api/v1/admin/**` except `/admin/auth/**` (NFR-30: no TOTP session → 401/403 `ADMIN_SESSION_REQUIRED`); optional CIDR allowlist; a test that walks every `/admin/**` handler mapping and fails when one has no permission annotation; the role × endpoint matrix test (FR-AD-02 acceptance).
+
+**A4 Contract.** `docs/api/admin-api.md` (flows FA-W01 login + enrollment + password change, FA-W16 staff, FA-W15 audit, FA-W02 statistics, FA-W08 finance links to payment-api), `openapi.yml`, Postman `nearby-admin` (TOTP code via a pre-request script from a test secret), **rewrite `docs/prompts/admin-web.md`** for W01–W03, W05–W08, W15, W16 (remove the "not built" list), README links.
+
+**Manual setup and test (skill golden rule 7, step 14) — new: TOTP + `ADMIN_TOTP_AES_KEY`.** `docs/setup-local.md` section 11 "Admin Console second factor (FR-AD-01, NFR-30)": what it is for; setup (`openssl rand -base64 32` → `.env` `ADMIN_TOTP_AES_KEY`, production key in `deploy/.env`, losing it forces TOTP reset of every staff account by a SUPER_ADMIN); manual test: `bootRun` with the bootstrap admin → `POST /admin/auth/login` (expect 403 `TOTP_ENROLLMENT_REQUIRED`) → enrollment → add the `otpauth://` URI to an authenticator app or generate the code with `oathtool --totp -b <secret>` (Git Bash) → confirm → tokens with `client=ADMIN_WEB`; wrong code → 401; wait 31 min (or set `app.identity.admin.idle-timeout=PT1M`) → refresh 401; `psql` check: `users.totp_secret_enc` is binary, not the base32 secret; `UPDATE audit_log ...` fails. Troubleshooting rows (clock skew > 30 s, missing key → app refuses to start for admin login only, `oathtool` missing). **Verified** paragraph: run with `oathtool`/a phone app on this machine; state what was not run. Run it in A2/A3, not at the end.
+
+## 10. Test matrix (FR acceptance → test)
+
+| FR / UC | Acceptance (SRS) | Test |
+|---|---|---|
+| FR-MD-01 | Target never sees the reporter through any API | `ReportAnonymityIntegrationTests`: target calls A36, notifications, listing detail, own report list; no `reporterId` anywhere |
+| FR-MD-01 / UC-SP-01 E1–E4, A1 | 409 duplicate 24 h, 429 at 11th/day, 422 self, 404 deleted, message + 20 previous | `ReportServiceTests` (boundaries), `ReportFlowIntegrationTests` per target type (closes CH-W2) |
+| FR-MD-02 / UC-AD-02 | Each decision = one `audit_log` row + one notification to reporter; E1 stale version 409, E2 422, E3 403, E4 403 | `ReportQueueIntegrationTests` (count rows = 1, REPORT_RESULT once, two moderators race → one 409); A1 bulk = n rows; A2 auto-dismiss |
+| FR-MD-03 | R of target drops by exactly 5, once per report; duplicate event no second penalty | `ReportPenaltyIntegrationTests` (event delivered twice → one facade call, `penalty_applied`) |
+| FR-MD-05 / BR-14, BR-15 | Within one minute after a ban: refresh fails, listings hidden, open transactions CANCELLED; admin/self target 403 | `SanctionEffectsIntegrationTests` (await outbox completion, no sleep; no `LateCancellationRecorded`) |
+| FR-MD-06 | Lifted suspension restores ACTIVE and hidden listings; 2nd/late appeal 409; same operator 403 | `AppealFlowIntegrationTests` incl. appeal token for a SUSPENDED user (D4) |
+| FR-MD-07 / UC-AD-06 | While OPEN/IN_REVIEW: no payout, no related penalty; resolve publishes `DisputeResolved`; E2 403, E3 409, A1–A4 | `DisputeFlowIntegrationTests` (with Payment: held payment not RELEASED; REFUND → CANCELLED + refund; RELEASE → completed; proposal + approval by FINANCE; NO_SHOW both outcomes) closes TX-W1..W3, PM-W1 |
+| FR-MD-09 | Exact coordinates only inside 90 days; every open audited | `User360IntegrationTests` (purged verification shows null; one `USER_360_VIEWED` per call) |
+| FR-AD-01 | Account without TOTP forced to enrol; 31-min idle session refused | `AdminLoginIntegrationTests` (fixed `Clock`), `TotpGeneratorTests` (RFC vectors), manual test §9 |
+| FR-AD-02 | Automated test per role × endpoint group confirms the matrix; last SUPER_ADMIN 409 | `AdminPermissionMatrixIntegrationTests` (parameterized from `tab:perm-admin`), `AdminEndpointCoverageTests` |
+| FR-AD-03 | App role cannot UPDATE/DELETE `audit_log`; each W03–W16 command leaves exactly one row; audit failure rolls back | `AuditLogAppendOnlyTests` (SQL UPDATE/DELETE fail), per-command row count in the API tests, `AdminAudit` MANDATORY test |
+| FR-AD-04 | Numbers match direct SQL on demo data; empty → 0 | `StatisticsIntegrationTests` (seeded data vs. SQL) |
+| FR-AD-09 | CSV total = ledger total for the range; account numbers masked; double click idempotent | Payment's finance tests re-run with the FINANCE role (PM-W2) + a SUPPORT/MODERATOR 403 case |
+
+## 11. SRS contradictions found (tell the user; readings above)
+
+1. appB l. 16: moderation produces `UserSanctioned`, identity consumes — a dependency cycle in this architecture (D1).
+2. Admin base path `/api/admin/v1` (ADR-17, NFR-30, sequence diagrams) vs. `/api/v1/admin` in code and published contract (D11).
+3. Missing reason: FR-MD-05 "400" vs. catalogue/FR-MD-02 "422 `REASON_REQUIRED`" (D10); self report: FR-MD-01 "400/422", UC-SP-01 "422", catalogue row "409/422" (R1).
+4. Access matrix: SUSPENDED/BANNED users "không đăng nhập được" yet must use A36 to appeal (D4).
+5. FR-AD-04 "DAU dựa trên `users.last_active_at`" cannot produce daily/weekly/monthly history (D13).
+6. UC-AD-06 two-person approval has no columns in the `disputes` dictionary (D7); `dispute_evidence.object_key` "đã làm sạch" implies a processing pipeline the dictionary does not model (D9).
+7. FR-TX-11 contest (48 h, transaction) vs. FR-MD-07 NO_SHOW dispute "kèm bằng chứng" with `description` NN (D5).
+8. FR-MD-03 "−5 per report" with bulk decisions (UC-AD-02 A1) can multiply penalties for one offence (D8).
+
+## 12. Order of work
+
+1. User answers D1–D18. 2. A0 ∥ M0. 3. A1 ∥ M1. 4. A2 (audit facade, RBAC first) → M2. 5. M3 (needs Payment P3, Reputation R3 for MD-W1/PM-W1). 6. M4 ∥ A3. 7. M5 + A4 contracts, TOTP manual test. 8. M6. Each step: green build, dependency gate, report, ask before continuing.

@@ -23,6 +23,9 @@ tags:
 - name: Listings
   description: "Post and manage listings, listing detail (FR-LS-01..14, FR-DC-08;\
     \ A10, A12, A14)"
+- name: Transactions
+  description: "Offers, reservations, sale marking, confirmations, cancellation, history\
+    \ (FR-TX; A20-A22)"
 - name: Listing images
   description: "Upload listing images; they are checked and re-encoded without EXIF/GPS\
     \ (FR-LS-02, UC-SY-10; A13)"
@@ -33,6 +36,9 @@ tags:
   description: "Saved listings (FR-LS-12; A10, A15)"
 - name: Account security
   description: "The current user's password, optional email address and account deletion"
+- name: Appointments
+  description: "Confirm, decline, reschedule, cancel a meeting; no-show (FR-TX-07,\
+    \ 11)"
 - name: Areas
   description: "GPS-verified activity areas (FR-AR-01..09; screens A27, A28)"
 - name: Trading gate
@@ -804,6 +810,700 @@ paths:
         "400":
           description: "INVALID_IMAGE: not JPEG, PNG or WebP, or over 5 MB | VALIDATION_FAILED:\
             \ errors lists each invalid field"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/transactions:
+    get:
+      tags:
+      - Transactions
+      summary: "My purchases and sales, newest first (UC-TX-11, FR-TX-14, A21)"
+      operationId: listTransactions
+      parameters:
+      - name: role
+        in: query
+        description: BUYER or SELLER; both sides when omitted
+        required: false
+        schema:
+          type: string
+          enum:
+          - BUYER
+          - SELLER
+      - name: status
+        in: query
+        description: "Statuses to show, all when omitted"
+        required: false
+        schema:
+          type: array
+          items:
+            type: string
+            enum:
+            - OFFERED
+            - ACCEPTED
+            - COMPLETED
+            - REJECTED
+            - WITHDRAWN
+            - EXPIRED
+            - CANCELLED
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CursorPageTransactionSummary"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+    post:
+      tags:
+      - Transactions
+      summary: "Make an offer, or ask for a free item at price 0 (UC-TX-01, A20)"
+      operationId: makeOffer
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        description: UUID; resending the same key and body returns the stored response
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateOffer"
+        required: true
+      responses:
+        "201":
+          description: OFFERED for 48 hours; Location points to it
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/TransactionDetail"
+        "403":
+          description: "TRADING_GATE_FAILED: reasons | OUT_OF_RANGE | CONTACT_NOT_ALLOWED:\
+            \ blocked"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: LISTING_NOT_FOUND
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: "LISTING_NOT_AVAILABLE: not ACTIVE | LISTING_AREA_EXPIRED |\
+            \ OFFER_ALREADY_OPEN: transactionId of the open one"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: "SELF_ACTION_NOT_ALLOWED: own listing | INVALID_OFFER_PRICE:\
+            \ not the list price when offers are off, not 0 for a free item; listPrice"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "400":
+          description: "VALIDATION_FAILED: errors lists each invalid field"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/transactions/{transactionId}/withdraw:
+    post:
+      tags:
+      - Transactions
+      summary: Withdraw my offer (UC-TX-04)
+      operationId: withdrawOffer
+      parameters:
+      - name: transactionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        description: UUID; resending the same key and body returns the stored response
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VersionOnly"
+        required: true
+      responses:
+        "403":
+          description: "ACCESS_DENIED: not the buyer"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: "TRANSACTION_ALREADY_ACCEPTED: cancel instead | TRANSACTION_NOT_OFFERED\
+            \ | VERSION_CONFLICT"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "400":
+          description: "VALIDATION_FAILED: errors lists each invalid field"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/transactions/{transactionId}/reject:
+    post:
+      tags:
+      - Transactions
+      summary: Reject an offer (UC-TX-03)
+      operationId: rejectOffer
+      parameters:
+      - name: transactionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        description: UUID; resending the same key and body returns the stored response
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Reject"
+        required: true
+      responses:
+        "403":
+          description: "ACCESS_DENIED: not the seller"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: TRANSACTION_NOT_OFFERED | VERSION_CONFLICT
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "400":
+          description: "VALIDATION_FAILED: errors lists each invalid field"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/transactions/{transactionId}/deny-sale:
+    post:
+      tags:
+      - Transactions
+      summary: "Deny a sale marked to me, within 72 hours (UC-TX-08 A6)"
+      operationId: denySale
+      parameters:
+      - name: transactionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        description: UUID; resending the same key and body returns the stored response
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VersionOnly"
+        required: true
+      responses:
+        "403":
+          description: "ACCESS_DENIED: not the buyer"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: SALE_DENY_WINDOW_CLOSED | TRANSACTION_NOT_ACCEPTED | DISPUTE_OPEN
+            | VERSION_CONFLICT
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "400":
+          description: "VALIDATION_FAILED: errors lists each invalid field"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/transactions/{transactionId}/confirm-receipt:
+    post:
+      tags:
+      - Transactions
+      summary: "Buyer: I received the item (UC-TX-08, FR-TX-08)"
+      operationId: confirmReceipt
+      parameters:
+      - name: transactionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        description: UUID; resending the same key and body returns the stored response
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VersionOnly"
+        required: true
+      responses:
+        "200":
+          description: Recorded; COMPLETED when the seller had confirmed; repeating
+            it changes nothing
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/TransactionDetail"
+        "403":
+          description: "ACCESS_DENIED: not the buyer"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: TRANSACTION_NOT_ACCEPTED | DISPUTE_OPEN | VERSION_CONFLICT
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "400":
+          description: "VALIDATION_FAILED: errors lists each invalid field"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/transactions/{transactionId}/confirm-handover:
+    post:
+      tags:
+      - Transactions
+      summary: "Seller: I handed the item over (UC-TX-07, FR-TX-08)"
+      operationId: confirmHandover
+      parameters:
+      - name: transactionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        description: UUID; resending the same key and body returns the stored response
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VersionOnly"
+        required: true
+      responses:
+        "200":
+          description: Recorded; COMPLETED when the buyer had confirmed; repeating
+            it changes nothing
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/TransactionDetail"
+        "403":
+          description: "ACCESS_DENIED: not the seller"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: TRANSACTION_NOT_ACCEPTED | DISPUTE_OPEN | VERSION_CONFLICT
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "400":
+          description: "VALIDATION_FAILED: errors lists each invalid field"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/transactions/{transactionId}/cancel:
+    post:
+      tags:
+      - Transactions
+      summary: "Cancel an ACCEPTED transaction before any confirmation (UC-TX-09,\
+        \ FR-TX-10)"
+      operationId: cancelTransaction
+      parameters:
+      - name: transactionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        description: UUID; resending the same key and body returns the stored response
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Cancel"
+        required: true
+      responses:
+        "200":
+          description: CANCELLED; listing ACTIVE; lateCancellation when within 2 hours
+            of a confirmed meeting
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/TransactionDetail"
+        "400":
+          description: "VALIDATION_FAILED: reasonCode missing or BUYER_DENIED | VALIDATION_FAILED:\
+            \ errors lists each invalid field"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: "TRANSACTION_NOT_ACCEPTED | CONFIRMATION_RECORDED: report a\
+            \ problem instead | DISPUTE_OPEN | VERSION_CONFLICT"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/transactions/{transactionId}/appointments:
+    post:
+      tags:
+      - Transactions
+      summary: "Propose a meeting; a PROPOSED one is replaced (UC-TX-06, FR-TX-07,\
+        \ A19)"
+      operationId: proposeAppointment
+      parameters:
+      - name: transactionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        description: UUID; resending the same key and body returns the stored response
+        required: true
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Meeting"
+        required: true
+      responses:
+        "201":
+          description: PROPOSED; the other party confirms or declines
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/AppointmentView"
+        "400":
+          description: "VALIDATION_FAILED: meetAt not in the future, placeName | VALIDATION_FAILED:\
+            \ errors lists each invalid field"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: TRANSACTION_NOT_FOUND
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: "TRANSACTION_NOT_ACCEPTED | INVALID_APPOINTMENT_STATE: cancel\
+            \ the confirmed one first"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/transactions/{transactionId}/accept:
+    post:
+      tags:
+      - Transactions
+      summary: "Accept an offer: listing RESERVED, other offers REJECTED (UC-TX-03,\
+        \ FR-TX-06)"
+      operationId: acceptOffer
+      parameters:
+      - name: transactionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        description: UUID; resending the same key and body returns the stored response
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VersionOnly"
+        required: true
+      responses:
+        "403":
+          description: "ACCESS_DENIED: not the seller"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: "TRANSACTION_NOT_OFFERED | LISTING_ALREADY_RESERVED: another\
+            \ transaction holds the listing | LISTING_NOT_AVAILABLE | LISTING_AREA_EXPIRED\
+            \ | VERSION_CONFLICT"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "400":
+          description: "VALIDATION_FAILED: errors lists each invalid field"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/transactions/reservations:
+    post:
+      tags:
+      - Transactions
+      summary: "Reserve the listing for a chat partner (UC-TX-05, A18)"
+      operationId: reserveForChatPartner
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        description: UUID; resending the same key and body returns the stored response
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Reserve"
+        required: true
+      responses:
+        "201":
+          description: ACCEPTED; listing RESERVED; open offers REJECTED
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/TransactionDetail"
+        "403":
+          description: TRADING_GATE_FAILED | OUT_OF_RANGE | CONTACT_NOT_ALLOWED
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: "LISTING_NOT_FOUND: unknown or not the caller's"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: "LISTING_ALREADY_RESERVED | INVALID_LISTING_STATE: not ACTIVE\
+            \ | COUNTERPART_UNAVAILABLE: the buyer's account is locked"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: NOT_A_CHAT_PARTNER | INVALID_OFFER_PRICE
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "400":
+          description: "VALIDATION_FAILED: errors lists each invalid field"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/transactions/mark-sold:
+    post:
+      tags:
+      - Transactions
+      summary: "Mark the listing sold to a chat partner or to the buyer of its ACCEPTED\
+        \ transaction (UC-LS-05, FR-LS-09 a)"
+      operationId: markSoldToChatPartner
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        description: UUID; resending the same key and body returns the stored response
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MarkSold"
+        required: true
+      responses:
+        "200":
+          description: "Branch A: the ACCEPTED transaction now carries the sale"
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/TransactionDetail"
+        "201":
+          description: "Branch B: a new ACCEPTED transaction; listing SOLD; the buyer\
+            \ may deny within 72 hours"
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/TransactionDetail"
+        "403":
+          description: TRADING_GATE_FAILED | CONTACT_NOT_ALLOWED
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: LISTING_NOT_FOUND
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: "LISTING_ALREADY_RESERVED: another buyer holds it | INVALID_LISTING_STATE\
+            \ | COUNTERPART_UNAVAILABLE"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: NOT_A_CHAT_PARTNER | INVALID_OFFER_PRICE
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "400":
+          description: "VALIDATION_FAILED: errors lists each invalid field"
           content:
             application/problem+json:
               schema:
@@ -1923,6 +2623,269 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+  /api/v1/appointments/{appointmentId}/reschedule:
+    post:
+      tags:
+      - Appointments
+      summary: Replace a PROPOSED meeting with a new time and place (FR-TX-07)
+      operationId: rescheduleAppointment
+      parameters:
+      - name: appointmentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        description: UUID; resending the same key and body returns the stored response
+        required: true
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Meeting"
+        required: true
+      responses:
+        "201":
+          description: The new PROPOSED appointment; the old one is SUPERSEDED
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/AppointmentView"
+        "400":
+          description: "VALIDATION_FAILED | VALIDATION_FAILED: errors lists each invalid\
+            \ field"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: "APPOINTMENT_NOT_FOUND: unknown or not the caller's"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: "INVALID_APPOINTMENT_STATE: only a PROPOSED one | TRANSACTION_NOT_ACCEPTED"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/appointments/{appointmentId}/report-no-show:
+    post:
+      tags:
+      - Appointments
+      summary: "Report the other party absent, from 30 minutes after a confirmed meeting\
+        \ (UC-TX-10)"
+      operationId: reportNoShow
+      parameters:
+      - name: appointmentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        description: UUID; resending the same key and body returns the stored response
+        required: true
+      responses:
+        "200":
+          description: NO_SHOW_REPORTED; the other party may contest for 48 hours
+            (contestDeadlineAt)
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/AppointmentView"
+        "404":
+          description: "APPOINTMENT_NOT_FOUND: unknown or not the caller's"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: "INVALID_APPOINTMENT_STATE: not CONFIRMED, or before the 30-minute\
+            \ grace period (reportableFrom)"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/appointments/{appointmentId}/decline:
+    post:
+      tags:
+      - Appointments
+      summary: Decline the other party's proposal (FR-TX-07)
+      operationId: declineAppointment
+      parameters:
+      - name: appointmentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        description: UUID; resending the same key and body returns the stored response
+        required: true
+      responses:
+        "403":
+          description: "ACCESS_DENIED: the proposer cannot decline"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: "APPOINTMENT_NOT_FOUND: unknown or not the caller's"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: INVALID_APPOINTMENT_STATE
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/appointments/{appointmentId}/contest-no-show:
+    post:
+      tags:
+      - Appointments
+      summary: Contest a no-show report within 48 hours; the transaction is held for
+        Moderation (FR-TX-11)
+      operationId: contestNoShow
+      parameters:
+      - name: appointmentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        description: UUID; resending the same key and body returns the stored response
+        required: true
+      responses:
+        "403":
+          description: "ACCESS_DENIED: only the party reported absent"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: "APPOINTMENT_NOT_FOUND: unknown or not the caller's"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: "INVALID_APPOINTMENT_STATE: not reported, or the window closed"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/appointments/{appointmentId}/confirm:
+    post:
+      tags:
+      - Appointments
+      summary: Confirm the other party's proposal (FR-TX-07)
+      operationId: confirmAppointment
+      parameters:
+      - name: appointmentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        description: UUID; resending the same key and body returns the stored response
+        required: true
+      responses:
+        "403":
+          description: "ACCESS_DENIED: the proposer cannot confirm"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: "APPOINTMENT_NOT_FOUND: unknown or not the caller's"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: INVALID_APPOINTMENT_STATE | TRANSACTION_NOT_ACCEPTED
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/appointments/{appointmentId}/cancel:
+    post:
+      tags:
+      - Appointments
+      summary: Cancel a PROPOSED or CONFIRMED meeting (FR-TX-07)
+      operationId: cancelAppointment
+      parameters:
+      - name: appointmentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        description: UUID; resending the same key and body returns the stored response
+        required: true
+      responses:
+        "404":
+          description: "APPOINTMENT_NOT_FOUND: unknown or not the caller's"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: INVALID_APPOINTMENT_STATE
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
   /api/v1/admin/users/{userId}/unlock:
     post:
       tags:
@@ -2352,6 +3315,33 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/BadgeCounts"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/transactions/{transactionId}:
+    get:
+      tags:
+      - Transactions
+      summary: "One transaction with its timeline, meetings and the caller's actions\
+        \ (A22)"
+      operationId: getTransaction
+      parameters:
+      - name: transactionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "404":
+          description: "TRANSACTION_NOT_FOUND: unknown or not the caller's"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
         "401":
           description: "UNAUTHENTICATED: missing or expired token"
           content:
@@ -3578,6 +4568,318 @@ components:
           type: object
           additionalProperties:
             type: string
+    CreateOffer:
+      type: object
+      description: "UC-TX-01: an offer, or a request for a free item at price 0 (A20)"
+      properties:
+        listingId:
+          type: string
+          format: uuid
+        price:
+          type: integer
+          format: int64
+          minimum: 0
+        note:
+          type: string
+          maxLength: 300
+          minLength: 0
+      required:
+      - listingId
+      - price
+    AppointmentView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        proposedBy:
+          type: string
+          format: uuid
+        meetAt:
+          type: string
+          format: date-time
+        placeName:
+          type: string
+        place:
+          $ref: "#/components/schemas/GeoPoint"
+        note:
+          type: string
+        status:
+          type: string
+        respondedAt:
+          type: string
+          format: date-time
+        cancelledBy:
+          type: string
+          format: uuid
+        noShowReportedBy:
+          type: string
+          format: uuid
+        noShowReportedUserId:
+          type: string
+          format: uuid
+        contestDeadlineAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+    GeoPoint:
+      type: object
+      properties:
+        latitude:
+          type: number
+          format: double
+        longitude:
+          type: number
+          format: double
+    StoredHistory:
+      type: object
+      properties:
+        fromStatus:
+          type: string
+        toStatus:
+          type: string
+        action:
+          type: string
+        price:
+          type: integer
+          format: int64
+        actorId:
+          type: string
+          format: uuid
+        actorType:
+          type: string
+        reason:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    TransactionDetail:
+      type: object
+      properties:
+        summary:
+          $ref: "#/components/schemas/TransactionSummary"
+        listPrice:
+          type: integer
+          format: int64
+        note:
+          type: string
+        acceptedAt:
+          type: string
+          format: date-time
+        saleMarkedAt:
+          type: string
+          format: date-time
+        sellerConfirmedAt:
+          type: string
+          format: date-time
+        buyerConfirmedAt:
+          type: string
+          format: date-time
+        autoCompleteAt:
+          type: string
+          format: date-time
+        autoConfirmed:
+          type: boolean
+        completedAt:
+          type: string
+          format: date-time
+        cancelReasonCode:
+          type: string
+        cancelNote:
+          type: string
+        cancelledBy:
+          type: string
+          format: uuid
+        lateCancellation:
+          type: boolean
+        onHold:
+          type: boolean
+        version:
+          type: integer
+          format: int64
+        appointments:
+          type: array
+          items:
+            $ref: "#/components/schemas/AppointmentView"
+        timeline:
+          type: array
+          items:
+            $ref: "#/components/schemas/StoredHistory"
+        actions:
+          type: array
+          items:
+            type: string
+    TransactionSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        listingId:
+          type: string
+          format: uuid
+        listingTitle:
+          type: string
+        coverThumbnailUrl:
+          type: string
+        role:
+          type: string
+          enum:
+          - BUYER
+          - SELLER
+        counterpartId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+          - OFFERED
+          - ACCEPTED
+          - COMPLETED
+          - REJECTED
+          - WITHDRAWN
+          - EXPIRED
+          - CANCELLED
+        origin:
+          type: string
+        price:
+          type: integer
+          format: int64
+        paymentMethod:
+          type: string
+        paymentStatus:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    VersionOnly:
+      type: object
+      description: "The transaction version the caller saw (optimistic lock, FR-TX-13)"
+      properties:
+        version:
+          type: integer
+          format: int64
+      required:
+      - version
+    Reject:
+      type: object
+      description: UC-TX-03 reject with an optional reason
+      properties:
+        version:
+          type: integer
+          format: int64
+        reason:
+          type: string
+          maxLength: 200
+          minLength: 0
+      required:
+      - version
+    Cancel:
+      type: object
+      description: "UC-TX-09: reason code CHANGED_MIND, ITEM_UNAVAILABLE, PRICE_DISAGREEMENT,\
+        \ COUNTERPART_NO_SHOW or OTHER, and a note"
+      properties:
+        version:
+          type: integer
+          format: int64
+        reasonCode:
+          type: string
+          enum:
+          - CHANGED_MIND
+          - ITEM_UNAVAILABLE
+          - PRICE_DISAGREEMENT
+          - COUNTERPART_NO_SHOW
+          - BUYER_DENIED
+          - OTHER
+        note:
+          type: string
+          maxLength: 200
+          minLength: 0
+      required:
+      - reasonCode
+      - version
+    Meeting:
+      type: object
+      description: "FR-TX-07: time in the future, place name, optional point and note\
+        \ (A19)"
+      properties:
+        meetAt:
+          type: string
+          format: date-time
+        placeName:
+          type: string
+          maxLength: 100
+          minLength: 0
+        point:
+          $ref: "#/components/schemas/MeetingPointRequest"
+        note:
+          type: string
+          maxLength: 200
+          minLength: 0
+      required:
+      - meetAt
+      - placeName
+    MeetingPointRequest:
+      type: object
+      description: A meeting point; only the two parties see it (BR-05)
+      properties:
+        latitude:
+          type: number
+          format: double
+          maximum: 90
+          minimum: -90
+        longitude:
+          type: number
+          format: double
+          maximum: 180
+          minimum: -180
+      required:
+      - latitude
+      - longitude
+    Reserve:
+      type: object
+      description: "UC-TX-05: reserve the listing for a chat partner; price defaults\
+        \ to the list price"
+      properties:
+        listingId:
+          type: string
+          format: uuid
+        buyerId:
+          type: string
+          format: uuid
+        price:
+          type: integer
+          format: int64
+          minimum: 0
+      required:
+      - buyerId
+      - listingId
+    MarkSold:
+      type: object
+      description: "UC-LS-05: mark the listing sold. Without an ACCEPTED transaction,\
+        \ buyerId names the chat partner; with one, buyerId may be omitted. Price\
+        \ defaults to the list price"
+      properties:
+        listingId:
+          type: string
+          format: uuid
+        buyerId:
+          type: string
+          format: uuid
+        price:
+          type: integer
+          format: int64
+          minimum: 0
+      required:
+      - listingId
     CreateListingRequest:
       type: object
       description: "A new listing (UC-LS-01, A12)"
@@ -4594,6 +5896,17 @@ components:
           type: integer
           format: int32
           example: 1
+    CursorPageTransactionSummary:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/TransactionSummary"
+        nextCursor:
+          type: string
+        hasMore:
+          type: boolean
     ListingPageResponse:
       type: object
       description: One page of the feed (FR-DC-01) or of a search (FR-DC-02)
@@ -5013,37 +6326,37 @@ components:
         \ (ACCOUNT_SUSPENDED / ACCOUNT_BANNED), nextAllowedAt (NAME_CHANGE_TOO_SOON),\
         \ blockers (ACCOUNT_DELETION_BLOCKED)."
       properties:
-        code:
-          type: string
-          example: OTP_INVALID
-        status:
-          type: integer
-          format: int32
-          example: 422
-        type:
-          type: string
-          example: https://nearby.uit.edu.vn/problems/otp-invalid
-        title:
-          type: string
-          example: Unprocessable Content
         violations:
           type: array
           description: Only for WEAK_PASSWORD
           items:
             type: object
+        title:
+          type: string
+          example: Unprocessable Content
+        type:
+          type: string
+          example: https://nearby.uit.edu.vn/problems/otp-invalid
+        status:
+          type: integer
+          format: int32
+          example: 422
+        code:
+          type: string
+          example: OTP_INVALID
+        detail:
+          type: string
+          example: The code is wrong. 4 attempts left.
         errors:
           type: array
           description: Only for VALIDATION_FAILED
           items:
             type: object
             properties:
-              message:
-                type: string
               field:
                 type: string
-        detail:
-          type: string
-          example: The code is wrong. 4 attempts left.
+              message:
+                type: string
       required:
       - code
       - status

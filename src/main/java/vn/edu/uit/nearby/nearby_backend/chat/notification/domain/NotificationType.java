@@ -52,6 +52,18 @@ public enum NotificationType {
 	HANDOVER_CONFIRMED(TRADE, TRANSACTIONS, "Đã giao hàng", "{seller} xác nhận đã giao \"{listing}\"."),
 	RECEIPT_CONFIRMED(TRADE, TRANSACTIONS, "Đã nhận hàng", "{buyer} xác nhận đã nhận \"{listing}\"."),
 	TRANSACTION_COMPLETED(TRADE, TRANSACTIONS, "Giao dịch hoàn tất", "Giao dịch \"{listing}\" đã hoàn tất."),
+	RESERVATION_CREATED(TRADE, TRANSACTIONS, "Người bán đã giữ chỗ cho bạn",
+			"{seller} đã giữ \"{listing}\" cho bạn với giá {price}."),
+	SALE_DENIED(TRADE, TRANSACTIONS, "Người mua từ chối việc đánh dấu đã bán",
+			"{buyer} từ chối việc đánh dấu \"{listing}\" đã bán. Tin đã hiển thị trở lại."),
+	APPOINTMENT_PROPOSED(TRADE, TRANSACTIONS, "Có đề xuất lịch hẹn",
+			"{partner} đề xuất gặp lúc {time} tại {place} cho \"{listing}\"."),
+	APPOINTMENT_CANCELLED(TRADE, TRANSACTIONS, "Lịch hẹn đã huỷ", "Lịch hẹn lúc {time} cho \"{listing}\" đã bị huỷ."),
+	TRANSACTION_CANCELLED(TRADE, TRANSACTIONS, "Giao dịch đã huỷ", "Giao dịch \"{listing}\" đã bị huỷ."),
+	TRANSACTION_EXPIRED(TRADE, TRANSACTIONS, "Giao dịch hết hạn",
+			"Giao dịch \"{listing}\" đã hết hạn vì chưa bên nào xác nhận. Tin đã hiển thị trở lại."),
+	NO_SHOW_REPORTED(TRADE, TRANSACTIONS, "Bạn bị báo vắng mặt",
+			"{partner} báo bạn vắng mặt ở buổi hẹn cho \"{listing}\". Bạn có thể phản đối đến {deadline}."),
 
 	// NT-W2: Payment
 	PAYMENT_SUCCEEDED(TRADE, TRANSACTIONS, "Thanh toán thành công",

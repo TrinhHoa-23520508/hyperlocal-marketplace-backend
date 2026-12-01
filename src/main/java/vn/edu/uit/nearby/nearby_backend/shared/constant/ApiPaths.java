@@ -46,6 +46,12 @@ public final class ApiPaths {
 
 	public static final String DEVICES_BASE = API_V1 + "/devices";
 
+	public static final String TRANSACTIONS_BASE = API_V1 + "/transactions";
+
+	public static final String TRANSACTION_DETAIL = TRANSACTIONS_BASE + "/{transactionId}";
+
+	public static final String APPOINTMENTS_BASE = API_V1 + "/appointments";
+
 	public static final String CATEGORIES = API_V1 + "/categories";
 
 	public static final String FEED = API_V1 + "/feed";
