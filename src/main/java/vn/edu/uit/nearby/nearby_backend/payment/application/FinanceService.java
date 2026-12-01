@@ -19,6 +19,8 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import vn.edu.uit.nearby.nearby_backend.identity.AdminAudit;
+import vn.edu.uit.nearby.nearby_backend.identity.AuditRecord;
 import vn.edu.uit.nearby.nearby_backend.payment.FinanceOperations;
 import vn.edu.uit.nearby.nearby_backend.payment.PayoutFailed;
 import vn.edu.uit.nearby.nearby_backend.payment.domain.Payment;
@@ -39,11 +41,11 @@ import vn.edu.uit.nearby.nearby_backend.shared.web.CursorPage;
 import vn.edu.uit.nearby.nearby_backend.shared.web.CursorPage.Cursor;
 
 /**
- * Finance operations of W08 (FR-AD-09, plan PD-10, register PM-W2) for the ADMIN role
- * until the Admin Console brings the FINANCE role: payments, failed refunds and their
- * retry, manual payout batches and marking them paid (FR-PM-07). Each action keeps who
- * did it on the row ({@code marked_paid_by}) and in the log; account numbers stay masked
- * everywhere, the batch file included (FR-PM-02).
+ * Finance operations of W08 (FR-AD-09, plan PD-10) for the FINANCE permission (register
+ * PM-W2, closed by the Admin Console): payments, failed refunds and their retry, manual
+ * payout batches and marking them paid (FR-PM-07). Each command writes one
+ * {@code audit_log} row through {@link AdminAudit} in its own transaction (FR-AD-03);
+ * account numbers stay masked everywhere, the batch file included (FR-PM-02).
  */
 @Service
 public class FinanceService implements FinanceOperations {
@@ -53,6 +55,10 @@ public class FinanceService implements FinanceOperations {
 	private static final DateTimeFormatter BATCH_TIME = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
 
 	private static final ZoneId VIETNAM = ZoneId.of("Asia/Ho_Chi_Minh");
+
+	private static final String STATUS = "status";
+
+	private static final String PAYOUT_BATCH = "PAYOUT_BATCH";
 
 	private final PaymentRepository payments;
 
@@ -70,9 +76,11 @@ public class FinanceService implements FinanceOperations {
 
 	private final ApplicationEventPublisher events;
 
+	private final AdminAudit audit;
+
 	FinanceService(PaymentRepository payments, RefundRepository refunds, PayoutRepository payouts,
 			PayoutAccountRepository accounts, PaymentListRepository lists, RefundService refundService,
-			PaymentBook book, ApplicationEventPublisher events) {
+			PaymentBook book, ApplicationEventPublisher events, AdminAudit audit) {
 		this.payments = payments;
 		this.refunds = refunds;
 		this.payouts = payouts;
@@ -81,6 +89,7 @@ public class FinanceService implements FinanceOperations {
 		this.refundService = refundService;
 		this.book = book;
 		this.events = events;
+		this.audit = audit;
 	}
 
 	@Override
@@ -115,6 +124,9 @@ public class FinanceService implements FinanceOperations {
 	@Transactional
 	public FinanceRefund retryRefund(UUID refundId, UUID financeUserId) {
 		Refund refund = refundService.retryByFinance(refundId);
+		audit.record(AuditRecord.of(financeUserId, "REFUND_RETRIED", "REFUND", refundId)
+			.withBefore(Map.of(STATUS, PaymentStatus.REFUND_FAILED.name()))
+			.withAfter(Map.of(STATUS, refund.getStatus().name())));
 		log.info("Finance {} retried refund {}", financeUserId, refundId);
 		return financeRefund(refund);
 	}
@@ -136,8 +148,11 @@ public class FinanceService implements FinanceOperations {
 				batched.add(payouts.saveAndFlush(payout));
 			}
 		}
+		PayoutBatch created = batchOf(batchRef, batched);
+		audit.record(AuditRecord.of(financeUserId, "PAYOUT_BATCH_CREATED", PAYOUT_BATCH, batchRef)
+			.withAfter(Map.of("payoutCount", created.payoutCount(), "totalAmount", created.totalAmount())));
 		log.info("Finance {} created payout batch {} with {} payouts", financeUserId, batchRef, batched.size());
-		return batchOf(batchRef, batched);
+		return created;
 	}
 
 	@Override
@@ -158,13 +173,17 @@ public class FinanceService implements FinanceOperations {
 			throw batchNotFound();
 		}
 		Instant now = book.now();
+		int paid = 0;
 		for (Payout payout : batch) {
 			if (payout.getStatus() == PayoutStatus.PROCESSING) {
+				paid++;
 				payout.markPaid(financeUserId, now);
 				payouts.saveAndFlush(payout);
 				book.payoutPaid(payments.findById(payout.getPaymentId()).orElseThrow(), payout);
 			}
 		}
+		audit.record(AuditRecord.of(financeUserId, "PAYOUT_MARKED_PAID", PAYOUT_BATCH, batchRef)
+			.withAfter(Map.of("paidCount", paid)));
 		log.info("Finance {} marked payout batch {} paid", financeUserId, batchRef);
 		return batchOf(batchRef, batch);
 	}
@@ -179,6 +198,10 @@ public class FinanceService implements FinanceOperations {
 		events.publishEvent(new PayoutFailed(payout.getId(), payout.getPaymentId(),
 				payments.findById(payout.getPaymentId()).map(Payment::getTransactionId).orElseThrow(),
 				payout.getSellerId(), payout.getAmount(), reason, book.now()));
+		audit.record(AuditRecord.of(financeUserId, "PAYOUT_MARKED_FAILED", "PAYOUT", payoutId)
+			.withBefore(Map.of(STATUS, PayoutStatus.PROCESSING.name()))
+			.withAfter(Map.of(STATUS, payout.getStatus().name()))
+			.withReason(reason));
 		log.info("Finance {} marked payout {} failed", financeUserId, payoutId);
 	}
 

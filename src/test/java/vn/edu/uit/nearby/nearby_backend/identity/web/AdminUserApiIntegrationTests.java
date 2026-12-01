@@ -23,7 +23,9 @@ import com.jayway.jsonpath.JsonPath;
 import vn.edu.uit.nearby.nearby_backend.identity.domain.User;
 import vn.edu.uit.nearby.nearby_backend.identity.infrastructure.UserRepository;
 import vn.edu.uit.nearby.nearby_backend.identity.web.AccountTestClient.Session;
+import vn.edu.uit.nearby.nearby_backend.shared.security.AdminRole;
 import vn.edu.uit.nearby.nearby_backend.shared.security.TokenService;
+import vn.edu.uit.nearby.nearby_backend.support.AdminTokens;
 import vn.edu.uit.nearby.nearby_backend.support.IntegrationTest;
 
 @IntegrationTest
@@ -58,7 +60,7 @@ class AdminUserApiIntegrationTests {
 	void createAdmin() {
 		client = new AccountTestClient(mvc, users, passwordEncoder, tokenService);
 		admin = client.admin();
-		adminBearer = client.bearerFor(admin);
+		adminBearer = AdminTokens.bearer(tokenService, admin.getId(), AdminRole.MODERATOR);
 	}
 
 	@Test
