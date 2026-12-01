@@ -1,6 +1,6 @@
 # Plan: Reputation (`reputation`)
 
-Status: **v1, 2026-12-01, approved** (D1–D10 accepted as recommended, DEC-RP-1). No code yet. Migration number reserved: **V19** (`docs/plans/release-r1-ship-plan.md`).
+Status: **v1, 2026-12-01, approved** (D1–D10 accepted as recommended, DEC-RP-1). **R0–R5 and the R6 contract done 2026-12-01** (see "Done notes" at the end); register and status-file updates are left to the main session. Migration number reserved: **V19** (`docs/plans/release-r1-ship-plan.md`).
 
 Sources (SOT = `docs-local/SRS_Hyperlocal_Marketplace_LaTeX/`; re-read the exact passages at the start of every phase):
 
@@ -105,6 +105,15 @@ Sources (SOT = `docs-local/SRS_Hyperlocal_Marketplace_LaTeX/`; re-read the exact
 - **S11** UC-RV-01 "tài khoản ACTIVE": checked with `AccountStanding.requireActiveWithVerifiedPhone` (403 `ACCESS_DENIED`); the trading gate (area) is not required to review.
 - **S12** `ReputationUpdated` reaches listing by the `SellerScores.update` call in the same transaction (DEC-LS-2), not by listing listening; the event is still published for future consumers.
 - **S13** Concurrency: a recompute takes `SELECT … FOR UPDATE` on the user's `user_trade_stats` row, so two events for one user serialise and the latest snapshot is the latest computation.
+
+- **S14** FR-MD-07 "tranh chấp mở đóng băng ảnh hưởng uy tín": `ModerationPenalties.freeze(disputeId, transactionId)` stores a `reputation_holds` row (not in the dictionary, like D2); while it is active the reviews and penalties of that transaction do not count; `unfreeze` releases it. The users recomputed are the transaction's parties and the holders of its penalties.
+- **S15** The prior mean of FR-RP-07 ("C·0,5") is `reputation.baseline_score / 100`, so changing the baseline key moves the prior consistently; at the seeded 50 it is exactly 0.5.
+- **S16** `ReviewPublished(reviewId, transactionId, reviewerId, revieweeId, publishedAt)` carries no `listingId`; chat reads the listing through `TransactionLookup` as for the other trade notifications (plan table listed `listingId`).
+- **S17** Facade names follow the Moderation plan (MD-W1): `ReviewModeration.find/hide` and `ModerationPenalties.applyReportPenalty/reverseReportPenalty/freeze/unfreeze/reverse(transactionId, kind)`. There is no `restore` of a hidden review: `tab:sm-review` has no HIDDEN → PUBLISHED row (HIDDEN is terminal); "khôi phục điểm" is `reverse`. A rejected NO_SHOW dispute ends in `NoShowConfirmed` from Transaction (moderation plan R13), so there is no `applyNoShowPenalty`.
+- **S18** Fields without a value are left out of JSON (project convention), so `responseRate` is absent rather than `null`; the app shows "—".
+- **S19** `GET /users/{id}/reviews` for an unknown user answers an empty page; the profile endpoint itself answers 404.
+- **S20** On A26 the partner's review (about the caller) shows only its positive tags, because the reviewee sees negative feedback only aggregated (FR-RP-05); the caller's own review shows every tag.
+- **S21** A26 `daysLeft` counts a started day (14 right after completion, 0 once closed); `closesAt` is the exact last instant.
 
 ## Module design (no cycles)
 
@@ -225,3 +234,13 @@ Integration tests: happy path, 400, 401, 404 for a non-party and for another use
 ## What I need from you before R0
 
 Answers to D1–D10 (mainly D1 facade for Moderation, D2 penalty table, D4 transaction API change, D5 edit in R1, D8 nightly-on-change).
+
+## Done notes
+
+- **R0 (2026-12-01, commit "WIP reputation R0").** V19 drops the stale V6 tables and creates `reviews`, `review_tags` (nine tags, S3), `review_tag_selections`, `reputation_snapshots` (5 tiers, partial UK on `trigger_event_id`), `user_trade_stats`, plus `reputation_penalties` (D2) and `reputation_holds` (S14); renames the two OI-06 keys and seeds every `tab:params` reputation key and `dispute.window_days` (insert when absent). `ErrorCodes` (block "Reputation"), `ApiPaths` (block "Reputation"), `SecurityConfig` public read `/users/{id}/reviews`, `reputation` → `listing` dependency, `shared.event.EventIds` (UUID v5, chat's `SourceEventId` now delegates; D8), `ReputationParameters`. Tests: `ReputationParametersIntegrationTests`, `EventIdsTests`, table count in `NearbyBackendApplicationTests` (appended constants).
+- **R1 (2026-12-01).** Pure domain: `ReputationCalculator` (all nine rows of `tab:rep-example`, clamp, determinism), `ReputationTier` (39.99/40, 69.99/70, 84.99/85, 9/10 trades, 2/3 reviews), `ReviewWeight`, `CFactorRules`, `StarRating`, `ReviewComment`, `TagBand`, `ReviewWindow`, `Review` (every R1 row of `tab:sm-review`), `Penalty`, `ReputationHold`, `ReputationSnapshot`, `UserTradeStats`. 68 domain tests.
+- **R2 (2026-12-01).** `ReviewService` (UC-RV-01 incl. A1, A3, E1–E5; advisory lock per transaction for concurrent submissions), `ReviewPublisher`, `ReputationRecomputer` (S13 lock, D8 dedup, D10 lazy baseline, `SellerScores` on change), `ReputationListeners` (UserRegistered, TransactionCompleted → `ReviewWindowOpened` + both parties, NoShowConfirmed, LateCancellationRecorded, ReviewPublished, ReviewHidden), jobs `ReviewPublicationJob`, `PenaltyActivationJob`, `NightlyRecomputeJob` (`@Transactional run()`, `runAt(Instant)`, row by row). D4 in transaction: `TransactionSnapshot.completedAt/autoConfirmed` (old constructor kept), `TransactionLookup.completedCounts`, `CompletedCounts`. Tests: `ReviewServiceIntegrationTests`, `ReputationRecomputeIntegrationTests`, `TransactionModuleApiIntegrationTests` (D4).
+- **R3 (2026-12-01).** `ReputationModuleApi` implements `ReviewModeration` (find, hide), `ModerationPenalties` (applyReportPenalty, reverseReportPenalty, freeze, unfreeze, reverse), `ReputationLookup` and the new identity SPI `ProfileReputation` (`ReputationSummary`; default 50.0 / NEW / 0 / 0). Identity profiles carry `reputation`. Tests: `ReputationModuleApiIntegrationTests` (idempotency of every facade, FR-RP-11 "R without the hidden review"), `ProfileServiceImplTests` (SPI default).
+- **R4 (2026-12-01).** `ReviewController`: `GET /review-tags`, `GET /transactions/{id}/review`, `POST /transactions/{id}/reviews`, `PATCH /reviews/{id}`, `GET /users/{id}/reviews`, `GET /users/me/reputation`, all with explicit `operationId`s; `ReviewQueries`. Tests: `ReviewApiIntegrationTests` (RFC 9457 bodies, Idempotency-Key replay/conflict, 401, 404 for strangers, every business error, S8 visibility, FR-RP-05 negative-tag scan over public endpoints, profiles and the A10 seller card).
+- **R5 (2026-12-01).** `chat.notification.application.ReviewNotifications`: `REVIEW_INVITE` to both parties on `ReviewWindowOpened`, `REVIEW_PUBLISHED` to the reviewee; source ids by UUID v5 (replay safe). Tests: `ReviewNotificationsTests`, `ReputationRecomputeIntegrationTests.reviewNotifications`, `TradeChatIntegrationTests` now expects the invite.
+- **R6 contract (2026-12-01).** `docs/api/reputation-api.md` (FR1–FR5), `docs/api/identity-api.md` (additive `reputation` block), `docs/postman/nearby-reputation.postman_collection.json`, links in `README.md`, `docs/prompts/README.md`, `docs/prompts/android-user-app.md`. Not done here (main session): regenerate `docs/api/openapi.yml`, the register and status file, `admin-web.md`.

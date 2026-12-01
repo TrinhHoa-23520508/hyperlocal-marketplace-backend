@@ -7,6 +7,7 @@ This contract covers SRS section 3.1: FR-ID-01 to FR-ID-05, FR-ID-07 to FR-ID-09
 | Date | Change | What the app must do |
 |---|---|---|
 | 2026-11-22 | `homeArea` is removed from `GET /users/me`, `PUT /users/me` and every other response; the `users.home_area` and `users.verified_area_count` columns are dropped (migration V13, decision DEC-AR-4). It was an unverified copy of the area, which the SRS does not have. `PUT /users/me` ignores a `homeArea` that is still sent | Stop sending and reading `homeArea`. Read the areas from `areas[]` on `GET /users/me` (FR-ID-12) or from `GET /areas/me`; change them only through the [Area API](area-api.md) |
+| 2026-12-01 | `GET /users/me` and `GET /users/{userId}` add `reputation {score, tier, reviewCount, completedCount, responseRate}` (FR-ID-12/13, register ID-W2); `responseRate` is left out until R2 | Additive: show the score with one decimal and the tier on A31 and A11; show "—" for the response rate. Reviews and the trust panel are in the [Reputation API](reputation-api.md) |
 | 2026-11-22 | `GET /users/me` adds `areas[]`; `GET /users/{userId}` adds `localityName` | Additive: show them on A31 and A11 |
 | 2026-11-22 | A query or path value of the wrong type (such as an unknown enum name) and a violated query-parameter constraint now answer `400 VALIDATION_FAILED` with `errors[]`, on every module (before: a `400` without `code`) | Additive: show `errors[]` as for body validation |
 | 2026-11-22 | The seller's active listings for A11 are at `GET /users/{userId}/listings` ([Listing API](listing-api.md#fl9-a-sellers-listings-on-the-public-profile-fr-id-13-a11)) | Additive |
@@ -513,7 +514,8 @@ Response `200`:
   "phoneVerified": true,
   "emailVerified": true,
   "createdAt": "2026-10-18T03:00:00Z",
-  "displayNameChangeAllowedAt": "2026-11-17T03:00:00Z"
+  "displayNameChangeAllowedAt": "2026-11-17T03:00:00Z",
+  "reputation": { "score": 62.5, "tier": "NEW", "reviewCount": 1, "completedCount": 1 }
 }
 ```
 
@@ -577,10 +579,11 @@ Response `204`. The image is deleted from storage.
 
 ```json
 { "id": "1b0c...", "displayName": "An Nguyen", "avatarUrl": "https://...", "phoneVerified": true,
-  "joinedAt": "2026-10-18T03:00:00Z", "deleted": false, "localityName": "Linh Trung" }
+  "joinedAt": "2026-10-18T03:00:00Z", "deleted": false, "localityName": "Linh Trung",
+  "reputation": { "score": 50.0, "tier": "NEW", "reviewCount": 0, "completedCount": 0 } }
 ```
 
-Never contains coordinates, phone or email. A deleted account answers `deleted: true` with the name "Người dùng đã xoá", no avatar and no `localityName`. `localityName` is the area label (FR-ID-13): the public neighborhood name of an area that is `VERIFIED` or `EXPIRING`, the active one first. It is left out when no area is valid or the name is not known yet. Rank, score, listings and reviews are added when the Reputation and Listing modules exist. `404 USER_NOT_FOUND` for an unknown id.
+Never contains coordinates, phone or email. A deleted account answers `deleted: true` with the name "Người dùng đã xoá", no avatar and no `localityName`. `localityName` is the area label (FR-ID-13): the public neighborhood name of an area that is `VERIFIED` or `EXPIRING`, the active one first. It is left out when no area is valid or the name is not known yet. `reputation` carries the score (one decimal), tier, published review count and completed trade count (50.0 / NEW for a new user); the reviews themselves are at `GET /users/{userId}/reviews` ([Reputation API](reputation-api.md#fr2-public-profile-reviews-uc-ac-11-a11)) and the listings at `GET /users/{userId}/listings`. `404 USER_NOT_FOUND` for an unknown id.
 
 ---
 
