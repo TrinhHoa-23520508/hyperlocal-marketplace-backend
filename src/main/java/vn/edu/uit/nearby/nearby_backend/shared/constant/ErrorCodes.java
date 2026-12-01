@@ -190,6 +190,36 @@ public final class ErrorCodes {
 
 	public static final String INVALID_APPOINTMENT_STATE = "INVALID_APPOINTMENT_STATE";
 
+	// Payment (FR-PM, plan docs/plans/payment-plan.md)
+
+	public static final String SAFE_PAYMENT_LIMIT = "SAFE_PAYMENT_LIMIT";
+
+	public static final String PAYMENT_ALREADY_INITIATED = "PAYMENT_ALREADY_INITIATED";
+
+	public static final String GATEWAY_UNAVAILABLE = "GATEWAY_UNAVAILABLE";
+
+	public static final String PAYMENT_ALREADY_RELEASED = "PAYMENT_ALREADY_RELEASED";
+
+	public static final String PAYMENT_METHOD_UNAVAILABLE = "PAYMENT_METHOD_UNAVAILABLE";
+
+	public static final String INVALID_BANK = "INVALID_BANK";
+
+	public static final String INVALID_ACCOUNT_NUMBER = "INVALID_ACCOUNT_NUMBER";
+
+	public static final String PAYMENT_NOT_FOUND = "PAYMENT_NOT_FOUND";
+
+	public static final String PAYMENT_STATUS_CONFLICT = "PAYMENT_STATUS_CONFLICT";
+
+	public static final String PAYOUT_ACCOUNT_UNAVAILABLE = "PAYOUT_ACCOUNT_UNAVAILABLE";
+
+	public static final String REFUND_NOT_FOUND = "REFUND_NOT_FOUND";
+
+	public static final String PAYOUT_BATCH_NOT_FOUND = "PAYOUT_BATCH_NOT_FOUND";
+
+	public static final String PAYMENT_PROVIDER_UNKNOWN = "PAYMENT_PROVIDER_UNKNOWN";
+
+	// End of Payment block
+
 	private ErrorCodes() {
 	}
 

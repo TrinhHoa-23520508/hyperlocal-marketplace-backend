@@ -18,7 +18,10 @@ import vn.edu.uit.nearby.nearby_backend.TestcontainersConfiguration;
  */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
-@SpringBootTest(properties = "app.websocket.relay.enabled=false")
+@SpringBootTest(properties = { "app.websocket.relay.enabled=false",
+		// Payment: a test-only AES key (not a secret) and the in-process provider
+		"app.payment.aes-key=MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=", "app.payment.enabled-providers=SANDBOX",
+		"app.payment.default-provider=SANDBOX" })
 @AutoConfigureMockMvc
 @Import({ TestcontainersConfiguration.class, ProbeController.class, RecordingAccountMailer.class,
 		RecordingSmsSender.class, InMemoryImageStorage.class })

@@ -34,7 +34,10 @@ public class SecurityConfig {
 	private static final String[] PUBLIC_ENDPOINTS = { ApiPaths.AUTH_PATTERN, ApiPaths.TEST_PATTERN,
 			ApiPaths.WEBSOCKET_PATTERN, ApiPaths.ERROR, ApiPaths.ACTUATOR_HEALTH_PATTERN, ApiPaths.ACTUATOR_INFO,
 			ApiPaths.ACTUATOR_PROMETHEUS, ApiPaths.OPENAPI_DOCS_PATTERN, ApiPaths.OPENAPI_DOCS_YAML,
-			ApiPaths.SWAGGER_UI_PATTERN, ApiPaths.SWAGGER_UI_PAGE };
+			ApiPaths.SWAGGER_UI_PATTERN, ApiPaths.SWAGGER_UI_PAGE,
+			// gateway callbacks carry no JWT; the provider signature protects them
+			// (FR-PM-05, NFR-32)
+			ApiPaths.PAYMENT_WEBHOOKS_PATTERN };
 
 	private static final String[] ADMIN_ENDPOINTS = { ApiPaths.ADMIN_PATTERN, ApiPaths.ACTUATOR_PATTERN };
 

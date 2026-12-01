@@ -328,3 +328,19 @@ Scan the QR of `POST /transactions/{id}/payments/vietqr` with two Vietnamese ban
 
 1. Register a VNPAY sandbox account (section 10.2, steps 1–2) when convenient; it is needed only at P6.
 2. Ask ZaloPay for sandbox keys (10.3, step 1), needed only for its manual test.
+
+## Implementation log (2026-12-01, worktree branch from 14c275a)
+
+Readings and decisions taken while implementing (SRS re-read at every phase: `ch3_features.tex` payment section, `tab:sm-payment`, `tab:sm-payout`, `ch4_dd.tex` module payment, `tab:params`, error catalogue, UC-PM-05, appendix D, NFR-14/27/32, BR-09..12). None is a product decision that blocks; each takes the reading closest to the FR acceptance criteria.
+
+| # | Reading or decision | Source |
+|---|---|---|
+| DEC-PM-4 | `payment_webhook_events` stores every callback, replays included (the manual test expects a DUPLICATE row); the UK of integrity rules 4.3 on `gateway_event_id` holds among APPLIED rows only (partial unique index), so a forged callback stored first can never block the genuine one | `ch4_tail.tex` integrity row "Toàn vẹn thực thể"; FR-PM-05 "lưu trước khi xử lý" |
+| DEC-PM-5 | Append-only for callbacks: a trigger refuses any change of the stored callback and a second outcome; only `payment_id`, `processing_result`, `error_message`, `processed_at` are written, once. DELETE stays for the 24-month retention job | `ch4_tail.tex` "Chỉ thêm"; retention table |
+| DEC-PM-6 | `payouts.payout_account_id` may be NULL while PENDING (CHECK: not NULL once PROCESSING); the seller's current account is attached when the payout joins a batch | FR-PM-07 "Chưa có tài khoản nhận tiền: payout giữ PENDING" vs dictionary NN |
+| DEC-PM-7 | Bank list (PD-6): `src/main/resources/payment/banks.json`, the 48 banks with `transferSupported = 1` of the public NAPAS/VietQR list `api.vietqr.io/v2/banks` fetched on 2026-12-01 | FR-PM-02 "ngân hàng trong danh sách NAPAS" |
+| DEC-PM-8 | R1 builds VNPAY and SANDBOX only; ZaloPay is deferred (release plan `release-r1-ship-plan.md` scopes "Safe Payment with VNPAY"); the registry and the contract tests leave room for it | `tab:providers`; release plan |
+
+### P0 done (2026-12-01)
+
+V18 (six tables, CHECKs including status-by-method, UKs, partial unique indexes, ledger append-only and deferred balance triggers, callback append-only trigger, 7 `payment.*` parameters), `payment/package-info.java` (shared, identity, transaction), `chat` allows `payment`, 13 error codes and 8 paths in separated blocks of `ErrorCodes`/`ApiPaths`, webhook paths public, `PaymentProperties` (`app.payment.*`, fails fast when VNPAY is enabled without its code or secret), env vars in `.env.example`, `deploy/.env.example`, `deploy/docker-compose.yml`, `docs/setup-local.md` section 10. Tests: `PaymentSchemaIntegrationTests` (every CHECK, UK, partial index, ledger triggers), `PaymentPropertiesTests`. Build green.

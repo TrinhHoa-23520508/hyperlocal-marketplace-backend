@@ -18,6 +18,12 @@ class NearbyBackendApplicationTests {
 	/** chat_images is not in the data dictionary (plan DEC-CH-8). */
 	private static final int EXTRA_TABLES = 1;
 
+	/**
+	 * V18: payout_accounts, payments, ledger_entries, refunds, payouts,
+	 * payment_webhook_events.
+	 */
+	private static final int PAYMENT_TABLES = 6;
+
 	@Autowired
 	JdbcTemplate jdbc;
 
@@ -29,7 +35,7 @@ class NearbyBackendApplicationTests {
 				  AND table_name NOT IN ('flyway_schema_history', 'spatial_ref_sys')
 				""", Integer.class);
 
-		assertThat(tableCount).isEqualTo(DATA_DESIGN_TABLES + OUTBOX_TABLES + EXTRA_TABLES);
+		assertThat(tableCount).isEqualTo(DATA_DESIGN_TABLES + OUTBOX_TABLES + EXTRA_TABLES + PAYMENT_TABLES);
 	}
 
 	@Test

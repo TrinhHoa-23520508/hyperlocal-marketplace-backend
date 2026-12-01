@@ -187,6 +187,35 @@ app:
       password: ${ADMIN_PASSWORD:}
       display-name: ${ADMIN_DISPLAY_NAME:Nearby Admin}
 
+  payment:
+    # AES-256 key for payout account numbers (FR-PM-02): base64 of 32 bytes, openssl rand -base64 32.
+    # Empty = the app starts but saving a payout account answers 503 PAYOUT_ACCOUNT_UNAVAILABLE.
+    aes-key: ${PAYMENT_AES_KEY:}
+    # Providers behind the PaymentGateway port (ADR-15, tab:providers). SANDBOX is for local runs and tests only.
+    enabled-providers: ${PAYMENT_ENABLED_PROVIDERS:SANDBOX}
+    default-provider: ${PAYMENT_DEFAULT_PROVIDER:SANDBOX}
+    providers:
+      sandbox:
+        # HMAC-SHA256 key of simulated callbacks (docs/setup-local.md 10.3)
+        secret: ${PAYMENT_SANDBOX_SECRET:local-sandbox-callback-secret}
+        pay-url: ${PAYMENT_SANDBOX_PAY_URL:https://sandbox.nearby.local/pay}
+        accept-new-payments: true
+        allowed-ips: ""
+      vnpay:
+        tmn-code: ${VNPAY_TMN_CODE:}
+        hash-secret: ${VNPAY_HASH_SECRET:}
+        pay-url: ${VNPAY_PAY_URL:https://sandbox.vnpayment.vn/paymentv2/vpcpay.html}
+        api-url: ${VNPAY_API_URL:https://sandbox.vnpayment.vn/merchant_webapi/api/transaction}
+        # Where VNPAY sends the buyer back: the app deep link. It only shows the result; the IPN decides.
+        return-url: ${VNPAY_RETURN_URL:nearby://payment-result}
+        # vnp_IpAddr of querydr and refund requests: the public address of this server
+        server-ip: ${VNPAY_SERVER_IP:127.0.0.1}
+        timeout: ${VNPAY_TIMEOUT:10s}
+        # false: no new Safe Payment goes to VNPAY, callbacks and refunds of its payments still work
+        accept-new-payments: ${VNPAY_ACCEPT_NEW_PAYMENTS:true}
+        # Comma-separated IPN source addresses; empty = any (the signature still decides)
+        allowed-ips: ${VNPAY_ALLOWED_IPS:}
+
 logging:
   level:
     vn.edu.uit.nearby: INFO

@@ -85,6 +85,17 @@ services:
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
+      # Payment (FR-PM, docs/setup-local.md section 10); SANDBOX is never enabled here
+      PAYMENT_AES_KEY: ${PAYMENT_AES_KEY}
+      PAYMENT_ENABLED_PROVIDERS: ${PAYMENT_ENABLED_PROVIDERS:-VNPAY}
+      PAYMENT_DEFAULT_PROVIDER: ${PAYMENT_DEFAULT_PROVIDER:-VNPAY}
+      VNPAY_TMN_CODE: ${VNPAY_TMN_CODE:-}
+      VNPAY_HASH_SECRET: ${VNPAY_HASH_SECRET:-}
+      VNPAY_PAY_URL: ${VNPAY_PAY_URL:-https://sandbox.vnpayment.vn/paymentv2/vpcpay.html}
+      VNPAY_API_URL: ${VNPAY_API_URL:-https://sandbox.vnpayment.vn/merchant_webapi/api/transaction}
+      VNPAY_RETURN_URL: ${VNPAY_RETURN_URL:-nearby://payment-result}
+      VNPAY_SERVER_IP: ${VNPAY_SERVER_IP:-}
+      VNPAY_ALLOWED_IPS: ${VNPAY_ALLOWED_IPS:-}
       SPRING_DOCKER_COMPOSE_ENABLED: "false"
     volumes:
       # Put the Firebase service account file here (e.g. ./secrets/fcm.json) and set FCM_CREDENTIALS=/run/secrets/fcm.json
