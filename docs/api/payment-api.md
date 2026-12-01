@@ -2,7 +2,7 @@
 
 This is the contract of the `payment` module (SRS 3.7, FR-PM; UC-PM-01..07, UC-SY-13; screens A22–A25, W08). The plan, SRS readings and decisions (PD-1..14, DEC-PM-1..17) are in [`../plans/payment-plan.md`](../plans/payment-plan.md). Setup of the account key, VNPAY and the local callbacks: [`../setup-local.md`](../setup-local.md) section 10.
 
-**Breaking changes:** none. New: 20 endpoints, error codes, the `PAYOUT_ACCOUNT_REQUIRED` notification type and three payment system-message kinds in chat (`PAYMENT_HELD`, `TRANSFER_CONFIRMED`, `PAYMENT_REFUNDED`). `transactions.paymentMethod` and `paymentStatus` (transaction API) are now written by this module.
+**Breaking changes:** 2026-12-02 (Admin Console, register PM-W2): the Finance endpoints (`/api/v1/admin/payments`, `/admin/refunds/**`, `/admin/payouts/**`) need the `FINANCE_OPERATE` permission (FINANCE or SUPER_ADMIN) **and** an admin-web session from `POST /api/v1/admin/auth/login` (password + TOTP); an ADMIN token from `/auth/login` gets `403 ADMIN_SESSION_REQUIRED` (old tokens) or `403 ACCESS_DENIED` (new ones), MODERATOR and SUPPORT get `403 ACCESS_DENIED`. Each Finance command now writes one `audit_log` row. See [admin-api.md](admin-api.md). Earlier: none. New: 20 endpoints, error codes, the `PAYOUT_ACCOUNT_REQUIRED` notification type and three payment system-message kinds in chat (`PAYMENT_HELD`, `TRANSFER_CONFIRMED`, `PAYMENT_REFUNDED`). `transactions.paymentMethod` and `paymentStatus` (transaction API) are now written by this module.
 
 ## Scope
 
@@ -17,7 +17,7 @@ This is the contract of the `payment` module (SRS 3.7, FR-PM; UC-PM-01..07, UC-S
 | Release on COMPLETED, never while a dispute holds the transaction; one payout per release; manual batches | FR-PM-07, FR-PM-09, UC-SY-13 |
 | Full refund (price + fee) on cancellation, expiry, sanction, upheld dispute; 6 attempts with back-off; REFUND_FAILED for Finance | FR-PM-08 |
 | History and receipts | FR-PM-10, UC-PM-06 |
-| Finance endpoints for the ADMIN role: payments, refunds, refund retry, payout batches, CSV, mark paid / failed | FR-AD-09 (backend part, PD-10) |
+| Finance endpoints for the FINANCE permission (admin-web session): payments, refunds, refund retry, payout batches, CSV, mark paid / failed; every command audited | FR-AD-09 (PD-10, PM-W2) |
 
 | Not implemented | Why |
 |---|---|
@@ -25,7 +25,7 @@ This is the contract of the `payment` module (SRS 3.7, FR-PM; UC-PM-01..07, UC-S
 | Tax withholding (FR-PM-13) | W / R2 |
 | ZaloPay, MoMo | R1 ships VNPAY only (DEC-PM-8); the gateway port leaves room (PM-W4) |
 | Gateway disbursement | No provider of `tab:providers` has a payout API; payouts are manual batches (PD-9) |
-| W08 screens, FINANCE role | Admin Console (PM-W2) |
+| W08 screens | Admin Console web client ([admin-web prompt](../prompts/admin-web.md)) |
 
 ## Conventions
 
@@ -163,7 +163,7 @@ When the transaction is cancelled or expires, or a sanction or an upheld dispute
 
 `GET /payments?role=` (PAYER: what I paid, PAYEE: what I received) → rows `{paymentId, transactionId, role, method, status, provider, amount, fee, total, counterpartId, counterpartName, createdAt}`; tap → `GET /payments/{paymentId}` adds `paymentCode`, `transferMemo`, `qrPayload`, `paymentUrl` (PENDING only), the times, `failureCode`, `sellerBankName`, `sellerMaskedAccount`, `refund`, `payout` (seller only). Empty list: "Chưa có thanh toán".
 
-### FP10. Finance (FR-AD-09; W08, ADMIN role)
+### FP10. Finance (FR-AD-09; W08, FINANCE or SUPER_ADMIN, admin-web session)
 
 `GET /admin/refunds?status=REFUND_FAILED` → `POST /admin/refunds/{id}/retry`. Payouts: `POST /admin/payouts/batches` → `GET /admin/payouts/batches/{ref}/csv` (masked account numbers; the transfer itself is made in the bank's portal) → `POST .../mark-paid`, or `POST /admin/payouts/{payoutId}/mark-failed {reason}` for a refused line.
 
@@ -231,7 +231,7 @@ Consumed: `TransactionCompleted` (release), `TransactionCancelled` (cause `SANCT
 | ID | What the client sees today | Closed by |
 |---|---|---|
 | PM-W1 | No refund for an upheld dispute yet (facade ready) | Moderation |
-| PM-W2 | Finance endpoints exist for ADMIN; no W08 screens, no FINANCE role | Admin Console |
+| PM-W2 | Closed 2026-12-02: FINANCE permission and audit rows (`PaymentApiIntegrationTests` Finance) | Admin Console |
 | PM-W3 | No reconciliation, no tax | R2 |
 | PM-W4 | Only VNPAY (and local SANDBOX); VNPAY not yet tested against the real sandbox | VNPAY account; ZaloPay/MoMo later |
 | PM-W5 | Jobs run in the API instance | Platform (worker role) |

@@ -10,6 +10,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -31,18 +32,20 @@ import vn.edu.uit.nearby.nearby_backend.payment.application.FinanceService;
 import vn.edu.uit.nearby.nearby_backend.payment.web.PaymentRequests.MarkPayoutFailedRequest;
 import vn.edu.uit.nearby.nearby_backend.shared.constant.ApiPaths;
 import vn.edu.uit.nearby.nearby_backend.shared.constant.HeaderNames;
+import vn.edu.uit.nearby.nearby_backend.shared.security.AdminPermissions;
 import vn.edu.uit.nearby.nearby_backend.shared.security.CurrentUser;
 import vn.edu.uit.nearby.nearby_backend.shared.web.CursorPage;
 import vn.edu.uit.nearby.nearby_backend.shared.web.idempotency.Idempotent;
 
 /**
- * Finance operations of W08 (FR-AD-09, FR-PM-07, FR-PM-08; plan PD-10) for the ADMIN role
- * until the Admin Console brings the FINANCE role (register PM-W2). Account numbers are
- * masked everywhere, the CSV included.
+ * Finance operations of W08 (FR-AD-09, FR-PM-07, FR-PM-08; plan PD-10) for the FINANCE
+ * permission of an admin-web session (FINANCE or SUPER_ADMIN, {@code tab:perm-admin},
+ * register PM-W2). Account numbers are masked everywhere, the CSV included.
  */
 @Tag(name = "Admin finance", description = "Payments, failed refunds, manual payout batches (FR-AD-09; W08)")
 @RestController
 @RequestMapping(ApiPaths.ADMIN_BASE)
+@PreAuthorize(AdminPermissions.FINANCE_OPERATE)
 public class FinanceController {
 
 	private static final String KEY = "UUID; resending the same key and body returns the stored response";

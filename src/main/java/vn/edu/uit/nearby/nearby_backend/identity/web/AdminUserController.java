@@ -25,13 +25,13 @@ import vn.edu.uit.nearby.nearby_backend.identity.web.dto.LockUserRequest;
 import vn.edu.uit.nearby.nearby_backend.identity.web.dto.SuspendUserRequest;
 import vn.edu.uit.nearby.nearby_backend.identity.web.dto.UnlockUserRequest;
 import vn.edu.uit.nearby.nearby_backend.shared.constant.ApiPaths;
+import vn.edu.uit.nearby.nearby_backend.shared.security.AdminPermissions;
 import vn.edu.uit.nearby.nearby_backend.shared.security.CurrentUser;
 import vn.edu.uit.nearby.nearby_backend.shared.web.CursorPage;
 
 @Tag(name = "Admin: users", description = "Find accounts, suspend, ban and lift sanctions (FR-ID-19, UC-AD-04)")
 @RestController
 @RequestMapping(ApiPaths.ADMIN_USERS_BASE)
-@PreAuthorize("hasRole('ADMIN')")
 public class AdminUserController {
 
 	private final UserAdministrationService administrationService;
@@ -40,7 +40,8 @@ public class AdminUserController {
 		this.administrationService = administrationService;
 	}
 
-	@Operation(summary = "Search accounts by phone, email or display name, newest first")
+	@Operation(summary = "Search accounts by phone, email or display name, newest first (W05)")
+	@PreAuthorize(AdminPermissions.USER_360_VIEW)
 	@GetMapping
 	@ApiResponse(responseCode = "400", description = "INVALID_CURSOR")
 	public CursorPage<AdminUserResponse> searchUsers(@RequestParam(required = false) @Nullable String query,
@@ -51,14 +52,16 @@ public class AdminUserController {
 			.map(AdminUserResponse::from);
 	}
 
-	@Operation(summary = "Get one account")
+	@Operation(summary = "Get one account (W05)")
+	@PreAuthorize(AdminPermissions.USER_360_VIEW)
 	@GetMapping("/{userId}")
 	@ApiResponse(responseCode = "404", description = "USER_NOT_FOUND")
 	public AdminUserResponse getUser(@PathVariable UUID userId) {
 		return AdminUserResponse.from(administrationService.getUser(userId));
 	}
 
-	@Operation(summary = "Ban an account for good: revoke its sessions and hide its listings")
+	@Operation(summary = "Ban an account for good: revoke its sessions and hide its listings (W06)")
+	@PreAuthorize(AdminPermissions.SANCTIONS_MANAGE)
 	@PostMapping("/{userId}/lock")
 	@ApiResponse(responseCode = "403", description = "CANNOT_LOCK_OWN_ACCOUNT | CANNOT_LOCK_ADMIN")
 	@ApiResponse(responseCode = "404", description = "USER_NOT_FOUND")
@@ -68,7 +71,8 @@ public class AdminUserController {
 			.from(administrationService.lockUser(CurrentUser.requireId(), userId, request.reason()));
 	}
 
-	@Operation(summary = "Suspend an account for 1, 7 or 30 days: revoke its sessions and hide its listings")
+	@Operation(summary = "Suspend an account for 1, 7 or 30 days: revoke its sessions and hide its listings (W06)")
+	@PreAuthorize(AdminPermissions.SANCTIONS_MANAGE)
 	@PostMapping("/{userId}/suspend")
 	@ApiResponse(responseCode = "400", description = "INVALID_SUSPENSION_PERIOD: days must be 1, 7 or 30")
 	@ApiResponse(responseCode = "403", description = "CANNOT_LOCK_OWN_ACCOUNT | CANNOT_LOCK_ADMIN")
@@ -79,7 +83,8 @@ public class AdminUserController {
 			.suspendUser(new SuspendUserCommand(CurrentUser.requireId(), userId, request.days(), request.reason())));
 	}
 
-	@Operation(summary = "Lift a suspension or a ban")
+	@Operation(summary = "Lift a suspension or a ban (W06)")
+	@PreAuthorize(AdminPermissions.SANCTIONS_MANAGE)
 	@PostMapping("/{userId}/unlock")
 	@ApiResponse(responseCode = "404", description = "USER_NOT_FOUND")
 	@ApiResponse(responseCode = "409", description = "ACCOUNT_STATUS_CONFLICT: neither suspended nor banned")

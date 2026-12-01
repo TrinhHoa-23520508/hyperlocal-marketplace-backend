@@ -366,3 +366,53 @@ Expect `{"result":"APPLIED"}` and the payment `SUCCEEDED_HELD`; the same command
 Scan the QR of `POST /transactions/{id}/payments/vietqr` (render `qrPayload` as a QR code, for example with any online QR generator or `qrencode -t ansiutf8 "<qrPayload>"`) with two Vietnamese banking apps (FR-PM-03 acceptance): both must fill the bank, the account, the amount and the memo `HL-<code>`. No money needs to move: cancel in the bank app.
 
 **Verified.** 2026-12-01, in the payment worktree: `openssl rand -base64 32` produces a 44-character key that the cipher accepts (`AccountNumberCipherTests` uses keys of the same shape); the automated tests cover encryption, masking, the log scan, signed VNPAY and SANDBOX callbacks, replays and forgeries. **Run 2026-12-01 on the merged `feature/payment` (`bootRun`, Docker compose):** 10.1 steps 1–3 (save answers `200` with `•••• 6789`, `NGUYEN VAN A` and the 24-hour lock; a wrong password answers `400 CURRENT_PASSWORD_INVALID`; the database row is `6789|38`; the backend log has no line with `0123456789`); 10.3 (a wrong signature answers `401 {"result":"REJECTED"}`, a signed callback for an unknown order `404 {"result":"ORDER_NOT_FOUND"}`); `GET /banks` lists 48 banks. **Still not run:** the 503 without a key (covered by `PaymentConfigurationTests`), 10.3 with a real payment, the manual steps of 10.4 (`bootRun` was not started in this worktree because its ports are shared with a parallel worktree; the main session runs them at merge time), a real VNPAY sandbox payment (needs your VNPAY sandbox account, register PM-W4), the tunnel, and scanning a QR with banking apps (needs phones).
+
+## 11. Admin Console second factor (FR-AD-01, NFR-30)
+
+**What it is for.** Staff sign in to the Admin Console with password **and** a 6-digit TOTP code (RFC 6238, 30 s) from an authenticator app (Google Authenticator, Microsoft Authenticator, 2FAS, ...). The shared seed of each staff account is stored encrypted with AES-256-GCM in `users.totp_secret_enc`; the key lives outside the database in `ADMIN_TOTP_AES_KEY` (ch4 "seed TOTP mã hoá AES-256-GCM với khoá ngoài CSDL"). Contract: [`api/admin-api.md`](api/admin-api.md) flow FA-W01. Without the key the app still starts; only the admin sign-in answers `503 TOTP_UNAVAILABLE`. A malformed key stops the start-up.
+
+**Setup.**
+
+1. Generate a key in Git Bash: `openssl rand -base64 32` (44 characters ending in `=`).
+2. Put it in `.env`: `ADMIN_TOTP_AES_KEY=<the key>`, and set the bootstrap admin: `ADMIN_EMAIL=admin@example.com`, `ADMIN_PASSWORD=<at least 8 characters, letters and digits>`. Restart the backend. Never commit the key.
+3. Production: a **different** key in `deploy/.env` (and the team's secret store). Losing it makes every stored seed unreadable: a SUPER_ADMIN must then reset TOTP of every staff account (`POST /api/v1/admin/staff/{id}/reset-totp`), and the last SUPER_ADMIN needs a database fix (`UPDATE users SET totp_secret_enc = NULL WHERE email = '...'`) to enrol again.
+4. Optional: `ADMIN_ALLOWED_CIDRS=203.0.113.0/24,198.51.100.7` restricts every `/api/v1/admin/**` call to those addresses (NFR-30, D18); empty = any address.
+5. A TOTP generator for the manual test: an authenticator app on your phone, or `oathtool` (`choco install oath-toolkit`, or the `oath-toolkit` package of WSL/Linux), or the Python one-liner below (no install):
+
+```sh
+python -c "import base64,hmac,hashlib,struct,time,sys;s=sys.argv[1];k=base64.b32decode(s.upper()+'='*(-len(s)%8));h=hmac.new(k,struct.pack('>Q',int(time.time()//30)),hashlib.sha1).digest();o=h[-1]&15;print('%06d'%((struct.unpack('>I',h[o:o+4])[0]&0x7fffffff)%1000000))" <SECRET>
+```
+
+**Manual test** (Git Bash, backend on `http://localhost:8080`, `docker compose up -d` and `./gradlew bootRun`).
+
+1. Sign in with the bootstrap admin without a code:
+
+```sh
+curl -s -X POST http://localhost:8080/api/v1/admin/auth/login -H "Content-Type: application/json" \
+  -d '{"identifier":"admin@example.com","password":"<ADMIN_PASSWORD>"}'
+```
+
+   Expect `403` with `"code":"TOTP_ENROLLMENT_REQUIRED"` and an `enrollmentToken`.
+2. `curl -s -X POST http://localhost:8080/api/v1/admin/auth/totp/enrollment -H "Content-Type: application/json" -d '{"enrollmentToken":"<token>"}'` → `secret` and `otpauthUri`. Add the `otpauthUri` to the authenticator app (paste it into any QR generator, or type `secret`), or run `oathtool --totp -b <secret>` / the Python line above.
+3. Confirm: `.../totp/enrollment/confirm` with `{"enrollmentToken":"<token>","code":"<6 digits>"}` → `403 PASSWORD_CHANGE_REQUIRED` with `passwordChangeToken` (the bootstrap admin must choose its own password, ch6).
+4. `.../admin/auth/password` with `{"passwordChangeToken":"<token>","newPassword":"<new password>"}` → `200` with `accessToken` and `refreshToken`. Decode the middle part of the access token (`echo <part> | base64 -d`): it holds `"client":"ADMIN_WEB"`, `"mfa":true` and `"adminRoles":["SUPER_ADMIN"]`.
+5. `curl -s http://localhost:8080/api/v1/admin/staff -H "Authorization: Bearer <accessToken>"` → `200` with the admin, `"totpEnrolled":true`.
+6. Sign in again with a wrong code (`"totpCode":"000000"`) → `401 INVALID_CREDENTIALS`; with the current code → `200`; the same code a second time → `401` (replay refused).
+7. Idle timeout: restart with `ADMIN_IDLE_TIMEOUT=1m` in `.env`, sign in, wait 61 seconds, then `POST /api/v1/admin/auth/refresh` with the refresh token → `401 ADMIN_SESSION_EXPIRED`. (With the default, wait 31 minutes.)
+8. Database: `docker compose exec postgres psql -U nearby -d nearby -c "select email, length(totp_secret_enc), encode(totp_secret_enc,'escape') like '%<secret>%' from users where role = 'ADMIN'"` shows 48 bytes (12 IV + 20 seed + 16 tag) and `f`: the base32 secret is not stored.
+9. Append-only: `docker compose exec postgres psql -U nearby -d nearby -c "update audit_log set reason = 'x'"` fails with `audit_log is append-only: UPDATE refused`; `delete from audit_log` fails the same way.
+10. Old Android-style admin token: `POST /api/v1/auth/login` with the admin email and password → its token on `GET /api/v1/admin/staff` gives `403 ACCESS_DENIED`.
+
+**Troubleshooting.**
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| `503 TOTP_UNAVAILABLE` | `ADMIN_TOTP_AES_KEY` empty | Set it and restart |
+| The app does not start: `ADMIN_TOTP_AES_KEY must be base64 of 32 bytes` | Wrong length or not base64 | Generate it again with `openssl rand -base64 32` |
+| Every correct code answers `401 INVALID_CREDENTIALS` | Phone or PC clock off by more than 30 s; or the code was already used | Sync the clock (Windows: Settings → Time → Sync now; phone: automatic time); wait for the next code |
+| `401 INVALID_CREDENTIALS` for all staff after a key change | The seeds were encrypted with the old key | Put the old key back, or reset TOTP of every account (setup step 3) |
+| `429 LOGIN_LOCKED` | 5 wrong passwords or codes within 15 minutes | Wait `Retry-After` seconds, or `docker compose exec redis redis-cli del login-failures:<email>` locally |
+| `oathtool: command not found` | Not installed (not part of Git Bash) | Use the authenticator app or the Python line of setup step 5 |
+| `403 ACCESS_DENIED` on every admin call | The caller's IP is outside `ADMIN_ALLOWED_CIDRS` | Empty the variable locally |
+
+**Verified.** 2026-12-02, in the admin worktree: `openssl rand -base64 32` gives a 44-character key; the Python generator of setup step 5 gives the RFC 6238 appendix B codes `287082` (T = 59 s) and `081804` (T = 1111111109) for the RFC seed, the same values `TotpTests` checks in Java. The automated tests cover the whole flow against PostgreSQL and Redis: enrollment, forced password change, wrong code, replay, lockout, 29 vs 31 minutes idle, the 8-hour limit, the append-only trigger, the encrypted seed (`AdminConsoleApiIntegrationTests`, `AdminAuthServiceIntegrationTests`, `AdminSchemaIntegrationTests`, `TotpKeyTests`). **Not run yet:** steps 1–10 against a running backend (`bootRun` is not started in this worktree because its ports are shared with a parallel worktree; the main session runs them at merge time), and a phone authenticator app (`oathtool` is not installed on this machine).

@@ -186,6 +186,19 @@ app:
       email: ${ADMIN_EMAIL:}
       password: ${ADMIN_PASSWORD:}
       display-name: ${ADMIN_DISPLAY_NAME:Nearby Admin}
+    # Admin Console sign-in (FR-AD-01, NFR-30; docs/setup-local.md section 11)
+    admin:
+      # AES-256 key of the TOTP seeds: base64 of 32 bytes, openssl rand -base64 32.
+      # Empty = the app starts but admin login answers 503 TOTP_UNAVAILABLE.
+      totp-aes-key: ${ADMIN_TOTP_AES_KEY:}
+      session-max-duration: ${ADMIN_SESSION_MAX_DURATION:8h}
+      idle-timeout: ${ADMIN_IDLE_TIMEOUT:30m}
+      step-token-ttl: 10m
+      totp-issuer: ${ADMIN_TOTP_ISSUER:Nearby Admin}
+
+  # Optional allowlist of /api/v1/admin/** callers (NFR-30, plan D18): comma-separated CIDRs; empty = any address.
+  admin:
+    allowed-cidrs: ${ADMIN_ALLOWED_CIDRS:}
 
   payment:
     # AES-256 key for payout account numbers (FR-PM-02): base64 of 32 bytes, openssl rand -base64 32.

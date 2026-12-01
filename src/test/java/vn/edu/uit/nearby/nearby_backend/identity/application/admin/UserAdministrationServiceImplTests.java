@@ -31,7 +31,8 @@ import vn.edu.uit.nearby.nearby_backend.identity.SanctionType;
 import vn.edu.uit.nearby.nearby_backend.identity.UserSanctioned;
 import vn.edu.uit.nearby.nearby_backend.identity.application.auth.UserSessions;
 import vn.edu.uit.nearby.nearby_backend.identity.domain.AccountStatus;
-import vn.edu.uit.nearby.nearby_backend.identity.domain.AuditAction;
+import vn.edu.uit.nearby.nearby_backend.identity.AdminAudit;
+import vn.edu.uit.nearby.nearby_backend.identity.AuditRecord;
 import vn.edu.uit.nearby.nearby_backend.identity.domain.RevokeReason;
 import vn.edu.uit.nearby.nearby_backend.identity.domain.User;
 import vn.edu.uit.nearby.nearby_backend.identity.domain.UserFixtures;
@@ -56,7 +57,7 @@ class UserAdministrationServiceImplTests {
 	UserSessions sessions;
 
 	@Mock
-	AuditLogService auditLog;
+	AdminAudit auditLog;
 
 	@Mock
 	ApplicationEventPublisher events;
@@ -77,7 +78,10 @@ class UserAdministrationServiceImplTests {
 
 		assertThat(view.status()).isEqualTo(AccountStatus.BANNED);
 		verify(sessions).endAll(user.getId(), RevokeReason.SANCTION);
-		verify(auditLog).recordUserAction(ADMIN_ID, AuditAction.USER_LOCKED, user.getId(), Map.of("reason", REASON));
+		verify(auditLog).record(AuditRecord.of(ADMIN_ID, "USER_LOCKED", "USER", user.getId())
+			.withBefore(Map.of("status", AccountStatus.ACTIVE))
+			.withAfter(Map.of("status", AccountStatus.BANNED))
+			.withReason(REASON));
 		verify(events).publishEvent(new UserSanctioned(user.getId(), SanctionType.BAN, null, NOW));
 	}
 
@@ -121,8 +125,10 @@ class UserAdministrationServiceImplTests {
 		assertThat(view.status()).isEqualTo(AccountStatus.SUSPENDED);
 		assertThat(view.suspendedUntil()).isEqualTo(until);
 		verify(sessions).endAll(user.getId(), RevokeReason.SANCTION);
-		verify(auditLog).recordUserAction(ADMIN_ID, AuditAction.USER_SUSPENDED, user.getId(),
-				Map.of("reason", REASON, "until", until.toString()));
+		verify(auditLog).record(AuditRecord.of(ADMIN_ID, "USER_SUSPENDED", "USER", user.getId())
+			.withBefore(Map.of("status", AccountStatus.ACTIVE))
+			.withAfter(Map.of("status", AccountStatus.SUSPENDED, "suspendedUntil", until.toString()))
+			.withReason(REASON));
 		verify(events).publishEvent(new UserSanctioned(user.getId(), SanctionType.SUSPENSION, until, NOW));
 	}
 
@@ -173,8 +179,10 @@ class UserAdministrationServiceImplTests {
 		AdminUserView view = administration.unlockUser(ADMIN_ID, user.getId(), "Appeal accepted");
 
 		assertThat(view.status()).isEqualTo(AccountStatus.ACTIVE);
-		verify(auditLog).recordUserAction(ADMIN_ID, AuditAction.USER_UNLOCKED, user.getId(),
-				Map.of("reason", "Appeal accepted"));
+		verify(auditLog).record(AuditRecord.of(ADMIN_ID, "USER_UNLOCKED", "USER", user.getId())
+			.withBefore(Map.of("status", AccountStatus.BANNED))
+			.withAfter(Map.of("status", AccountStatus.ACTIVE))
+			.withReason("Appeal accepted"));
 		verify(events).publishEvent(new SanctionLifted(user.getId(), NOW));
 	}
 

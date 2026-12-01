@@ -36,7 +36,9 @@ import vn.edu.uit.nearby.nearby_backend.payment.application.ReleaseService;
 import vn.edu.uit.nearby.nearby_backend.payment.infrastructure.gateway.SandboxPaymentGateway;
 import vn.edu.uit.nearby.nearby_backend.shared.constant.HeaderNames;
 import vn.edu.uit.nearby.nearby_backend.shared.constant.Roles;
+import vn.edu.uit.nearby.nearby_backend.shared.security.AdminRole;
 import vn.edu.uit.nearby.nearby_backend.shared.security.TokenService;
+import vn.edu.uit.nearby.nearby_backend.support.AdminTokens;
 import vn.edu.uit.nearby.nearby_backend.support.IntegrationTest;
 
 /**
@@ -271,7 +273,7 @@ class PaymentApiIntegrationTests extends PaymentTestSupport {
 	class Finance {
 
 		@Test
-		@DisplayName("ADMIN only: lists, batch with Location, CSV masked, mark paid; 403 for a user")
+		@DisplayName("FR-AD-09, PM-W2: FINANCE only: lists, batch with Location, CSV masked, mark paid, one audit row per command")
 		void finance() throws Exception {
 			payoutAccount(seller, Duration.ZERO);
 			UUID transaction = acceptedTransaction(buyer, seller, PRICE);
@@ -286,7 +288,9 @@ class PaymentApiIntegrationTests extends PaymentTestSupport {
 			releases.releaseForTransaction(transaction);
 			UUID admin = UUID.randomUUID();
 
-			mvc.perform(as(buyer, get("/api/v1/admin/payments"))).andExpect(status().isForbidden());
+			mvc.perform(as(buyer, get("/api/v1/admin/payments")))
+				.andExpect(status().isForbidden())
+				.andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
 			mvc.perform(asAdmin(admin, get("/api/v1/admin/payments").param("status", "RELEASED")))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.items[?(@.paymentId == '" + paymentId + "')]").exists());
@@ -308,6 +312,30 @@ class PaymentApiIntegrationTests extends PaymentTestSupport {
 				.andExpect(status().isNotFound())
 				.andExpect(jsonPath("$.code").value("PAYOUT_BATCH_NOT_FOUND"));
 			assertThat(journals(UUID.fromString(paymentId), "PAYOUT")).isOne();
+			assertThat(jdbc.sql("SELECT action FROM audit_log WHERE target_id = :ref ORDER BY id")
+				.param("ref", ref)
+				.query(String.class)
+				.list()).containsExactly("PAYOUT_BATCH_CREATED", "PAYOUT_MARKED_PAID");
+		}
+
+		@Test
+		@DisplayName("FR-AD-02, PM-W2: MODERATOR and SUPPORT get 403; an ADMIN token without admin-web session gets 403 ADMIN_SESSION_REQUIRED")
+		void otherRolesAreRefused() throws Exception {
+			UUID staff = UUID.randomUUID();
+
+			for (AdminRole role : new AdminRole[] { AdminRole.MODERATOR, AdminRole.SUPPORT }) {
+				mvc.perform(get("/api/v1/admin/payments").header(HttpHeaders.AUTHORIZATION,
+						AdminTokens.bearer(tokens, staff, role)))
+					.andExpect(status().isForbidden())
+					.andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
+			}
+			mvc.perform(get("/api/v1/admin/payments").header(HttpHeaders.AUTHORIZATION,
+					"Bearer " + tokens.issueAccessToken(staff, Roles.ADMIN).value()))
+				.andExpect(status().isForbidden())
+				.andExpect(jsonPath("$.code").value("ADMIN_SESSION_REQUIRED"));
+			mvc.perform(get("/api/v1/admin/payments").header(HttpHeaders.AUTHORIZATION,
+					AdminTokens.bearer(tokens, staff, AdminRole.SUPER_ADMIN)))
+				.andExpect(status().isOk());
 		}
 
 	}
@@ -333,8 +361,7 @@ class PaymentApiIntegrationTests extends PaymentTestSupport {
 	}
 
 	private MockHttpServletRequestBuilder asAdmin(UUID user, MockHttpServletRequestBuilder request) {
-		return request.header(HttpHeaders.AUTHORIZATION,
-				"Bearer " + tokens.issueAccessToken(user, Roles.ADMIN).value());
+		return request.header(HttpHeaders.AUTHORIZATION, AdminTokens.bearer(tokens, user, AdminRole.FINANCE));
 	}
 
 	private JsonNode read(ResultActions result) throws Exception {

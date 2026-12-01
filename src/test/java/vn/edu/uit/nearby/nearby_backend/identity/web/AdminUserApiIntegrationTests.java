@@ -12,6 +12,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -19,13 +20,12 @@ import org.springframework.test.web.servlet.ResultActions;
 
 import com.jayway.jsonpath.JsonPath;
 
-import vn.edu.uit.nearby.nearby_backend.identity.domain.AuditAction;
-import vn.edu.uit.nearby.nearby_backend.identity.domain.AuditLogEntry;
 import vn.edu.uit.nearby.nearby_backend.identity.domain.User;
-import vn.edu.uit.nearby.nearby_backend.identity.infrastructure.AuditLogRepository;
 import vn.edu.uit.nearby.nearby_backend.identity.infrastructure.UserRepository;
 import vn.edu.uit.nearby.nearby_backend.identity.web.AccountTestClient.Session;
+import vn.edu.uit.nearby.nearby_backend.shared.security.AdminRole;
 import vn.edu.uit.nearby.nearby_backend.shared.security.TokenService;
+import vn.edu.uit.nearby.nearby_backend.support.AdminTokens;
 import vn.edu.uit.nearby.nearby_backend.support.IntegrationTest;
 
 @IntegrationTest
@@ -42,7 +42,7 @@ class AdminUserApiIntegrationTests {
 	UserRepository users;
 
 	@Autowired
-	AuditLogRepository auditLog;
+	JdbcClient jdbc;
 
 	@Autowired
 	PasswordEncoder passwordEncoder;
@@ -60,7 +60,7 @@ class AdminUserApiIntegrationTests {
 	void createAdmin() {
 		client = new AccountTestClient(mvc, users, passwordEncoder, tokenService);
 		admin = client.admin();
-		adminBearer = client.bearerFor(admin);
+		adminBearer = AdminTokens.bearer(tokenService, admin.getId(), AdminRole.MODERATOR);
 	}
 
 	@Test
@@ -88,11 +88,11 @@ class AdminUserApiIntegrationTests {
 			.andExpect(status().isForbidden())
 			.andExpect(jsonPath("$.code").value("ACCOUNT_BANNED"))
 			.andExpect(jsonPath("$.reason").value("Repeated scam reports"));
-		List<AuditLogEntry> entries = auditLog.findByTargetIdOrderByIdAsc(user.getId());
+		List<AuditedAction> entries = auditOf(user.getId());
 		assertThat(entries).singleElement().satisfies(entry -> {
-			assertThat(entry.getAction()).isEqualTo(AuditAction.USER_LOCKED);
-			assertThat(entry.getActorId()).isEqualTo(admin.getId());
-			assertThat(entry.getDetail()).contains("Repeated scam reports");
+			assertThat(entry.action()).isEqualTo("USER_LOCKED");
+			assertThat(entry.actorId()).isEqualTo(admin.getId());
+			assertThat(entry.reason()).isEqualTo("Repeated scam reports");
 		});
 	}
 
@@ -109,8 +109,8 @@ class AdminUserApiIntegrationTests {
 		Session session = client.loginSession(email);
 		mvc.perform(get("/api/v1/users/me").header(HttpHeaders.AUTHORIZATION, session.bearer()))
 			.andExpect(status().isOk());
-		assertThat(auditLog.findByTargetIdOrderByIdAsc(user.getId())).extracting(AuditLogEntry::getAction)
-			.containsExactly(AuditAction.USER_LOCKED, AuditAction.USER_UNLOCKED);
+		assertThat(auditOf(user.getId())).extracting(AuditedAction::action)
+			.containsExactly("USER_LOCKED", "USER_UNLOCKED");
 	}
 
 	@Test
@@ -139,8 +139,7 @@ class AdminUserApiIntegrationTests {
 			.andExpect(jsonPath("$.code").value("ACCOUNT_SUSPENDED"))
 			.andExpect(jsonPath("$.reason").value("Spam"))
 			.andExpect(jsonPath("$.suspendedUntil").isNotEmpty());
-		assertThat(auditLog.findByTargetIdOrderByIdAsc(user.getId())).extracting(AuditLogEntry::getAction)
-			.containsExactly(AuditAction.USER_SUSPENDED);
+		assertThat(auditOf(user.getId())).extracting(AuditedAction::action).containsExactly("USER_SUSPENDED");
 	}
 
 	@Test
@@ -241,6 +240,16 @@ class AdminUserApiIntegrationTests {
 	void invalidCursorIsRejected() throws Exception {
 		search("?cursor=not-a-cursor").andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.code").value("INVALID_CURSOR"));
+	}
+
+	private List<AuditedAction> auditOf(UUID userId) {
+		return jdbc.sql("SELECT action, actor_id, reason FROM audit_log WHERE target_id = :id ORDER BY id")
+			.param("id", userId.toString())
+			.query(AuditedAction.class)
+			.list();
+	}
+
+	record AuditedAction(String action, UUID actorId, String reason) {
 	}
 
 	private ResultActions lock(UUID userId) throws Exception {
