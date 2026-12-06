@@ -75,3 +75,45 @@ Each phase ends with a green `./gradlew build`, the dependency gate (skill step 
 - `./gradlew build` is green with Docker (coverage gates hold), `ApplicationModules.verify()` passes, `openapi.yml` is regenerated from the running app, and there is one Postman collection per module.
 - `docs/prompts/android-user-app.md` and `docs/prompts/admin-web.md` cover every endpoint and screen flow.
 - Manual setup guides exist for every new technology (AES key, VNPAY sandbox and tunnel, TOTP, ShedLock). The report says what was run by hand and what was not.
+
+## 7. Remaining work plan (2026-12-06)
+
+Status: **draft, waiting for approval** (rows P-1..P-6 below). Written after PR #7 (`feature/payment` → `master`) failed CI. SOT re-read for this section: `appB.tex` l. 65, 83, 85 (ADR-12, ADR-14), `appA.tex` l. 38, `appI.tex` l. 13, 29, `ch2.tex` l. 60, `ch5.tex` l. 156, `appF.tex` l. 20 (OI-13); the moderation passages are listed in `moderation-admin-plan.md`.
+
+### 7.1 Where we are
+
+Section 1 is a snapshot from 2026-12-01. Since then Transaction T6, Payment P0–P6, Reputation R0–R6, Admin A0–A4 and Moderation M0–M1 are done and merged on `feature/payment` (`653ad29`, `bfea74a`). By R1 FR count: 104 of 111 done (93.7 %); the 7 left are FR-MD-01, 02, 03, 05, 06, 07, 09.
+
+**CI fix (done in the working tree, 2026-12-06).** `NotificationFlowIntegrationTests$Listing.pagesNewestFirstWithACursor` failed on Linux only: the shared keyset cursors (`shared.web.CursorPage.Cursor`, `identity…AuditCursor`, `listing.domain.SearchCursor`) kept the row time in **milliseconds** while `timestamptz` stores **microseconds**, so the next page's `(created_at, id) < cursor` skipped rows written in the same millisecond (Linux clocks give sub-millisecond times; Windows clocks are coarse, so it passed locally). Fix: `shared.web.CursorInstant` (format `<epoch s>.<6-digit µs>`, legacy millisecond tokens still decode), used by the three cursors; the first search page truncates `rankedAt` to µs so later pages rank identically. Tests: `CursorInstantTests`, `CursorPageTests.cursorKeepsTheMicrosecondsOfTheRow`. No API change (cursors are opaque strings).
+
+### 7.2 Work packages, in order
+
+Each package follows SKILL.md steps 4–13 (step 14 where a technology is new), ends with `./gradlew format` + `./gradlew build` green with Docker, the dependency gate (§8a of the playbook) and a status-file update. Shared files (`ErrorCodes`, `ApiPaths`, `NearbyBackendApplicationTests`, `openapi.yml`, the register) are edited only in the main tree.
+
+| # | Package | Skill steps | SRS (re-read at start) | Closes / opens | Size |
+|---|---|---|---|---|---|
+| WP-1 | **Moderation M2: application + infrastructure.** `ReportService` (UC-SP-01), `ReportQueue` (UC-AD-02 incl. A1 bulk, A2 auto-dismiss listeners R6), `SanctionService` (UC-AD-04) on identity facade `AccountSanctions` (D1, identity side added in this package because M2 needs it), `SanctionExpiryJob`, `AppealService` (UC-SP-04, UC-AD-05), `DisputeService` (UC-SP-02/03, UC-AD-06 incl. two-person rule D7, R13), `User360Service` (UC-AD-07), `EvidenceImageService` + hourly orphan job; one `AdminAudit` row per command (R15) | 6, 7, 13 | FR-MD-01..03, 05..07, 09; UC specs `appC.tex` l. 385, 403, 421; `tab:sm-moderation`; `tab:params` (report/dispute/appeal keys) | Closes **LS-W9** (REMOVE_LISTING → `ListingModeration.remove`). Calls MD-W1 facades (−5 per upheld report, freeze/reverse) | Largest |
+| WP-2 | **Moderation M3: public API and cross-module edits.** Moderation events; SPIs `moderation.ReportedMessages`, `moderation.TradeTranscripts` implemented in chat (D2; delete `chat.ReportableMessages`); identity `SanctionDetails` SPI + appeal token (D4), retire `/admin/users/{id}/lock|suspend|unlock`; transaction `TransactionHold.settle`, `settleNoShow`, `TradeActions.REPORT_PROBLEM`, remove `contest-no-show` (D5); listing REPORT action; area `VerificationHistory`; chat NT-W4 listeners + `SANCTION_WARNING`; moderation `StatisticsSource` for REPORTS | 8, 13 | FR-CH-12, FR-TX-09/11, FR-MD-09, appB l. 16, 36–39 | Closes **CH-W2, CH-W3, LS-W8 (Report), TX-W1, TX-W2, TX-W3, PM-W1, NT-W4, RP-W1..W4, MD-W1, MD-W2, MD-W3, AD-W1** | Large |
+| WP-3 | **Moderation M4: web.** User and admin controllers of plan §7, `@PreAuthorize(AdminPermissions.*)` (`AdminEndpointCoverageTests`), explicit `operationId`s (DEC-TX-23), API tests: 2xx/400/401/403/404, every business error, RFC 9457, no reporter id or exact coordinate leaks (R3, R14) | 9 | `ch5.tex` A34–A36, W03, W05–W07; `sec:errors` | — | Medium |
+| WP-4 | **Moderation M5–M6: contract and done.** `docs/api/moderation-api.md` (FM1–FM3, FW3, FW5–FW7 with Mermaid), breaking notes in `identity-api.md`, `transaction-api.md`, `chat-api.md`; `openapi.yml` regenerated from `bootRun`; Postman `nearby-moderation`; prompts A34–A36 and W03/W05–W07; checklist 07; acceptance traceability (plan §10) | 10, 11, 12 | — | — | Medium |
+| WP-5 | **Platform: ShedLock (X-W2, ADR-14, NFR-20).** V22 `shedlock` table; `net.javacrumbs.shedlock` JDBC provider; `@SchedulerLock` on every `@Scheduled` job (area, listing, chat, transaction, payment, reputation, admin, moderation); test: two application contexts, one run per schedule (`appI.tex` l. 29). **New technology → step 14:** `docs/setup-local.md` section 12 (what, setup, manual test with two `bootRun` and `SELECT * FROM shedlock`, troubleshooting, Verified) | 4, 7, 14 | `appB.tex` l. 65, 85; `appA.tex` l. 38; `appI.tex` l. 29 | Closes **X-W2** | Small |
+| WP-6 | **Platform: runtime roles (ADR-12), decision P-3.** `app.runtime.role` = `all` (default, dev) / `api` / `worker`: scheduling (and therefore every job) only on `worker`/`all`; `deploy/docker-compose.yml` gets 2 `api` + 1 `worker`; push stays in the after-commit listener of the instance that commits (true event externalisation to a worker is R2) | 4, 14 | ADR-12, `ch2.tex` l. 60, `appI.tex` l. 13 | Closes **PM-W5**; **NT-W5** stays Open (push not moved) | Small |
+| WP-7 | **Release regression.** Full build; checklist 07 over everything since `942012a`; `openapi.yml` regenerated; Postman collections run against `bootRun` (Newman) where possible; register: every row Closed, R2, or deferred with a reason; status file, roadmap, release report (playbook §9) with "Manual setup" lines | 11, 12 | `appI.tex` | — | Medium |
+
+**Not in today's packages (deferred with a reason, recorded in the register):**
+- **X-W3** global public-read limit and **AD-W2** admin API limits: the SRS leaves the thresholds open until the first load test (`ch5.tex` l. 156 "TBD tại Gate 4", `appF.tex` OI-13). Decision P-4.
+- **PM-W4** real VNPAY sandbox test, a real FCM push, two `bootRun` instances with the relay: need your accounts or devices.
+- **X-W1** `locality_name`: after R1 (DEC-REL-2). R2 rows (LS-W10, LS-W11, PM-W3, RP-W5..W7).
+
+**Cut line.** If time runs out today, ship in this order: WP-1 → WP-2 → WP-3 → WP-4 are one unit (Moderation is R1 Should; a half-built module is not merged). WP-5 and WP-6 are independent and small, so they can run first in a parallel worktree (S-1 rule: local WIP commits, never pushed). WP-7 runs last and is never skipped.
+
+### 7.3 Decisions to confirm
+
+| # | Question | Recommendation |
+|---|---|---|
+| P-1 | Push the CI fix to PR #7 now (your memory rule says never push) | Commit locally now; push only on your go-ahead, so PR #7 goes green before more work lands on it |
+| P-2 | Where Moderation M2–M6 lands | Keep working on `feature/payment` (PR #7 grows), or merge PR #7 first and open `feature/moderation` from `master`. Recommended: merge #7 once green, then a new branch, so the review stays reviewable |
+| P-3 | Runtime roles (WP-6) | Do the scheduling split only (jobs on `worker`); keep pushes where they are (NT-W5 Open) |
+| P-4 | X-W3 / AD-W2 thresholds | Defer per OI-13 (SRS says "after the first load test"); keep the rows Open with that reason |
+| P-5 | Reading R20 (reason code → target types), still unconfirmed | Accept as written in `moderation-admin-plan.md` §13 |
+| P-6 | Approval mode | Approve WP-1..WP-4 as one block (S-2) and WP-5..WP-7 as another; I stop only on an SRS question or at a block end |

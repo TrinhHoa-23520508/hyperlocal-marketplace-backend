@@ -26,6 +26,13 @@ class CursorPageTests {
 	}
 
 	@Test
+	void cursorKeepsTheMicrosecondsOfTheRow() {
+		Cursor cursor = new Cursor(Instant.parse("2026-12-06T08:39:51.123456Z"), UUID.randomUUID());
+
+		assertThat(Cursor.decode(cursor.encode())).contains(cursor);
+	}
+
+	@Test
 	void pageDropsTheExtraRowAndPointsNextCursorAtTheLastReturnedItem() {
 		List<Cursor> fetched = List.of(cursorAt(3), cursorAt(2), cursorAt(1));
 

@@ -11,11 +11,13 @@ import org.jspecify.annotations.Nullable;
 import vn.edu.uit.nearby.nearby_backend.identity.infrastructure.AuditLogStore.AuditPosition;
 import vn.edu.uit.nearby.nearby_backend.shared.constant.ErrorCodes;
 import vn.edu.uit.nearby.nearby_backend.shared.error.InvalidRequestException;
+import vn.edu.uit.nearby.nearby_backend.shared.web.CursorInstant;
 import vn.edu.uit.nearby.nearby_backend.shared.web.CursorPage;
 
 /**
  * Cursor of the audit log pages. Audit rows have a numeric id, so the shared cursor (time
- * and UUID) does not fit; the token is the row's time in milliseconds and its id.
+ * and UUID) does not fit; the token is the row's time (see {@link CursorInstant}) and its
+ * id.
  */
 final class AuditCursor {
 
@@ -34,7 +36,7 @@ final class AuditCursor {
 	}
 
 	static String encode(AuditEntryView entry) {
-		String raw = entry.createdAt().toEpochMilli() + SEPARATOR + entry.id();
+		String raw = CursorInstant.format(entry.createdAt()) + SEPARATOR + entry.id();
 		return Base64.getUrlEncoder().withoutPadding().encodeToString(raw.getBytes(StandardCharsets.UTF_8));
 	}
 
@@ -48,7 +50,7 @@ final class AuditCursor {
 		try {
 			String raw = new String(Base64.getUrlDecoder().decode(token), StandardCharsets.UTF_8);
 			int separatorIndex = raw.indexOf(SEPARATOR);
-			Instant createdAt = Instant.ofEpochMilli(Long.parseLong(raw.substring(0, separatorIndex)));
+			Instant createdAt = CursorInstant.parse(raw.substring(0, separatorIndex));
 			return Optional.of(new AuditPosition(createdAt, Long.parseLong(raw.substring(separatorIndex + 1))));
 		}
 		catch (IllegalArgumentException | IndexOutOfBoundsException ex) {
