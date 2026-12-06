@@ -22,6 +22,7 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import vn.edu.uit.nearby.nearby_backend.shared.constant.ErrorCodes;
+import vn.edu.uit.nearby.nearby_backend.transaction.DisputeSettlement;
 import vn.edu.uit.nearby.nearby_backend.shared.error.ConflictException;
 import vn.edu.uit.nearby.nearby_backend.shared.error.InvalidRequestException;
 import vn.edu.uit.nearby.nearby_backend.shared.error.OperationNotAllowedException;
@@ -59,6 +60,14 @@ public class Transaction {
 	public static final String MONEY_HELD = "SUCCEEDED_HELD";
 
 	public static final int MAX_CANCEL_NOTE_LENGTH = 200;
+
+	/**
+	 * The cancellation cause of a dispute decided for the buyer; Payment refunds with
+	 * reason DISPUTE_UPHELD.
+	 */
+	public static final String DISPUTE_CAUSE = "DISPUTE";
+
+	private static final int MAX_HISTORY_REASON_LENGTH = 200;
 
 	@Id
 	private UUID id;
@@ -448,6 +457,35 @@ public class Transaction {
 		onHold = false;
 		holdStartedAt = null;
 		return Optional.of(moveTo(status, TransactionAction.RESUME, null, actor, reason, now));
+	}
+
+	/**
+	 * UC-AD-06 step 7 (register MD-W2): a resolved dispute ends the hold. CANCEL closes
+	 * the transaction as CANCELLED with reason OTHER and cause {@value #DISPUTE_CAUSE},
+	 * no penalty for anyone; COMPLETE completes it. The history has no dispute action
+	 * (dictionary {@code transaction_status_history.action}), so both are written with
+	 * their nearest action, CANCEL and RESUME, by the moderator (ADMIN).
+	 * @return empty when RESUME finds the transaction not held
+	 * @throws ConflictException {@code TRANSACTION_NOT_ACCEPTED} for CANCEL or COMPLETE
+	 * unless ACCEPTED
+	 */
+	public Optional<HistoryEntry> settleDispute(DisputeSettlement settlement, UUID moderatorId, String reason,
+			Instant now) {
+		Actor moderator = Actor.admin(moderatorId);
+		if (settlement == DisputeSettlement.RESUME) {
+			return resume(moderator, reason, now);
+		}
+		requireStatus(TransactionStatus.ACCEPTED);
+		onHold = false;
+		holdStartedAt = null;
+		if (settlement == DisputeSettlement.CANCEL) {
+			closeAsCancelled(CancelReason.OTHER, DISPUTE_CAUSE, null, now);
+			return Optional.of(moveTo(TransactionStatus.CANCELLED, TransactionAction.CANCEL, null, moderator,
+					limited(DISPUTE_CAUSE + ": " + reason, MAX_HISTORY_REASON_LENGTH), now));
+		}
+		complete(now);
+		return Optional.of(recorded(TransactionStatus.ACCEPTED, TransactionAction.RESUME, currentPrice, moderator,
+				limited(reason, MAX_HISTORY_REASON_LENGTH), now));
 	}
 
 	/**

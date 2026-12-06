@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import vn.edu.uit.nearby.nearby_backend.reputation.domain.Review;
 import vn.edu.uit.nearby.nearby_backend.reputation.infrastructure.ReviewRepository;
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 
 /**
  * UC-SY-04 every 15 minutes (FR-RP-04): a PENDING review whose {@code publish_at} passed
@@ -39,6 +40,7 @@ public class ReviewPublicationJob {
 	}
 
 	@Scheduled(cron = EVERY_15_MINUTES, zone = VIETNAM_ZONE)
+	@SchedulerLock(name = "reputation.ReviewPublicationJob.run")
 	@Transactional
 	public void run() {
 		runAt(clock.instant());

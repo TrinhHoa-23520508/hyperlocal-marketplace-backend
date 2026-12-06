@@ -1,5 +1,9 @@
 package vn.edu.uit.nearby.nearby_backend.shared.security;
 
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
+
 /**
  * {@code @PreAuthorize} expressions of the Admin Console permissions; every handler under
  * {@code /api/v1/admin/**} outside {@code /admin/auth/**} carries one of them (plan A3,
@@ -31,7 +35,24 @@ public final class AdminPermissions {
 
 	public static final String STAFF_MANAGE = HAS_AUTHORITY + "STAFF_MANAGE" + END;
 
+	/**
+	 * W07 reads: the moderator decides, Finance acts on money ("Hành động tiền",
+	 * tab:perm-admin), so both see the queue and the detail.
+	 */
+	public static final String DISPUTES_READ = DISPUTES_DECIDE + " or " + DISPUTES_APPROVE_MONEY;
+
 	private AdminPermissions() {
+	}
+
+	/**
+	 * Every expression an admin handler may carry: one per permission, plus the named
+	 * combinations above.
+	 */
+	public static Set<String> expressions() {
+		Set<String> expressions = new HashSet<>();
+		Arrays.stream(AdminPermission.values()).map(AdminPermissions::expressionFor).forEach(expressions::add);
+		expressions.add(DISPUTES_READ);
+		return Set.copyOf(expressions);
 	}
 
 	public static String expressionFor(AdminPermission permission) {

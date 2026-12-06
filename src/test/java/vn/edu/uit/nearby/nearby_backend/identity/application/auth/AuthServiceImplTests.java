@@ -15,6 +15,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -88,6 +89,9 @@ class AuthServiceImplTests {
 	@Mock
 	ApplicationEventPublisher events;
 
+	@Mock
+	TokenService tokens;
+
 	private AuthServiceImpl authService;
 
 	@BeforeEach
@@ -95,7 +99,7 @@ class AuthServiceImplTests {
 		when(passwordEncoder.encode(anyString())).thenReturn(DUMMY_HASH);
 		Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
 		authService = new AuthServiceImpl(users, refreshTokens, sessions, loginAttempts, passwordEncoder,
-				new AccountAccessPolicy(auditLog, events, clock), events, clock);
+				new AccountAccessPolicy(auditLog, List.of(), tokens, events, clock), events, clock);
 	}
 
 	@Test

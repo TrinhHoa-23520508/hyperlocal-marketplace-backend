@@ -129,11 +129,11 @@ class TransactionApiIntegrationTests extends TradeTestSupport {
 			JsonNode offer = offer(activeListing(seller));
 			String id = offer.at("/summary/id").asString();
 
-			JsonNode accepted = read(
-					send(seller, post(BASE + "/{id}/accept", id), Map.of("version", 0), null).andExpect(status().isOk())
-						.andExpect(jsonPath("$.summary.status").value("ACCEPTED"))
-						.andExpect(jsonPath("$.actions",
-								contains("CONFIRM_HANDOVER", "MARK_SOLD", "CANCEL", "PROPOSE_APPOINTMENT"))));
+			JsonNode accepted = read(send(seller, post(BASE + "/{id}/accept", id), Map.of("version", 0), null)
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.summary.status").value("ACCEPTED"))
+				.andExpect(jsonPath("$.actions",
+						contains("CONFIRM_HANDOVER", "MARK_SOLD", "CANCEL", "PROPOSE_APPOINTMENT", "REPORT_PROBLEM"))));
 			long version = accepted.at("/version").asLong();
 			send(seller, post(BASE + "/{id}/confirm-receipt", id), Map.of("version", version), null)
 				.andExpect(status().isForbidden())
@@ -143,7 +143,7 @@ class TransactionApiIntegrationTests extends TradeTestSupport {
 			send(buyer, post(BASE + "/{id}/confirm-receipt", id), Map.of("version", version + 1), null)
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.summary.status").value("COMPLETED"))
-				.andExpect(jsonPath("$.actions", hasSize(0)));
+				.andExpect(jsonPath("$.actions", contains("REPORT_PROBLEM")));
 		}
 
 		@Test
@@ -222,7 +222,8 @@ class TransactionApiIntegrationTests extends TradeTestSupport {
 				.andExpect(jsonPath("$.summary.origin").value("MARK_SOLD")));
 			String id = sale.at("/summary/id").asString();
 			mvc.perform(as(buyer, get(BASE + "/{id}", id)))
-				.andExpect(jsonPath("$.actions", contains("CONFIRM_RECEIPT", "DENY_SALE", "PROPOSE_APPOINTMENT")));
+				.andExpect(jsonPath("$.actions",
+						contains("CONFIRM_RECEIPT", "DENY_SALE", "PROPOSE_APPOINTMENT", "REPORT_PROBLEM")));
 			send(buyer, post(BASE + "/{id}/deny-sale", id), Map.of("version", sale.at("/version").asLong()), null)
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.summary.status").value("CANCELLED"))

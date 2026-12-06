@@ -1,4 +1,4 @@
-package vn.edu.uit.nearby.nearby_backend.chat;
+package vn.edu.uit.nearby.nearby_backend.moderation;
 
 import java.time.Instant;
 import java.util.List;
@@ -7,12 +7,12 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
 /**
- * What Moderation needs to open a report about a chat message (FR-CH-12, UC-SP-01,
- * register row CH-W2): the message and the 20 messages before it as context, shown to the
- * moderator on W03. Moderation owns the {@code reports} table and calls this when the
- * reporter long-presses a message and chooses "Báo cáo".
+ * Implemented by chat (moderation plan D2, register CH-W2): what a report of a chat
+ * message needs (FR-CH-12, UC-SP-01 A1): the message and the 20 messages before it as
+ * context, shown to the moderator on W03. Chat stays last in the module chain, so
+ * moderation defines this and chat answers it.
  */
-public interface ReportableMessages {
+public interface ReportedMessages {
 
 	/**
 	 * FR-CH-12: "Đính kèm 20 tin trước đó làm ngữ cảnh".
@@ -25,8 +25,7 @@ public interface ReportableMessages {
 	 * {@code CONVERSATION_NOT_FOUND} for an unknown message or one the reporter cannot
 	 * see, so a conversation's existence stays private (FR-ID-18)
 	 * @throws vn.edu.uit.nearby.nearby_backend.shared.error.UnprocessableRequestException
-	 * {@code SELF_ACTION_NOT_ALLOWED} for the reporter's own message (FR-CH-12: no report
-	 * item on it)
+	 * {@code SELF_REPORT_NOT_ALLOWED} for the reporter's own message
 	 * @throws vn.edu.uit.nearby.nearby_backend.shared.error.InvalidRequestException
 	 * {@code VALIDATION_FAILED} for a SYSTEM message, which no user wrote
 	 */
@@ -38,14 +37,21 @@ public interface ReportableMessages {
 	 */
 	record MessageReportContext(ReportedMessage message, UUID listingId, UUID reportedUserId,
 			List<ReportedMessage> previous) {
+
+		public MessageReportContext {
+			previous = List.copyOf(previous);
+		}
+
 	}
 
 	/**
+	 * @param senderId null for a SYSTEM message
 	 * @param summary the text of a TEXT or SYSTEM message, otherwise "[Hình ảnh]" or "[Vị
 	 * trí]"
 	 */
 	record ReportedMessage(long id, UUID conversationId, @Nullable UUID senderId, String type, String summary,
 			Instant createdAt) {
+
 	}
 
 }

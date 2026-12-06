@@ -29,6 +29,13 @@ public final class TradeActions {
 
 	public static final String PROPOSE_APPOINTMENT = "PROPOSE_APPOINTMENT";
 
+	/**
+	 * A22 "Có vấn đề với món hàng" (FR-TX-09, register TX-W1): opens a TRANSACTION or
+	 * PAYMENT dispute ({@code POST /disputes}) while the transaction is ACCEPTED and not
+	 * held, or within {@code dispute.window_days} after it ended (moderation plan D6).
+	 */
+	public static final String REPORT_PROBLEM = "REPORT_PROBLEM";
+
 	private TradeActions() {
 	}
 
@@ -43,6 +50,11 @@ public final class TradeActions {
 			if (role == TradeRole.BUYER) {
 				actions.add(WITHDRAW);
 			}
+			return actions;
+		}
+		if (t.getStatus() == TransactionStatus.COMPLETED || t.getStatus() == TransactionStatus.CANCELLED) {
+			Instant endedAt = t.getStatus() == TransactionStatus.COMPLETED ? t.getCompletedAt() : t.getCancelledAt();
+			addIf(actions, endedAt != null && now.isBefore(endedAt.plus(timings.disputeWindow())), REPORT_PROBLEM);
 			return actions;
 		}
 		if (t.getStatus() != TransactionStatus.ACCEPTED || t.isOnHold()) {
@@ -60,6 +72,7 @@ public final class TradeActions {
 		}
 		addIf(actions, !t.hasConfirmation(), CANCEL);
 		actions.add(PROPOSE_APPOINTMENT);
+		actions.add(REPORT_PROBLEM);
 		return actions;
 	}
 

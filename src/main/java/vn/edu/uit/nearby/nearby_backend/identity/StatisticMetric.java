@@ -26,7 +26,7 @@ public enum StatisticMetric {
 	/** Area verification attempts by result (ACCEPTED, REJECTED); areaverification. */
 	AREA_VERIFICATIONS_BY_RESULT,
 
-	/** Reports filed; moderation (not built in this branch: 0, register AD-W1). */
+	/** Reports filed; moderation (register AD-W1, closed). */
 	REPORTS
 
 }

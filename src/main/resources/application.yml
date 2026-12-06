@@ -71,6 +71,10 @@ spring:
           enabled: false
       republish-outstanding-events-on-restart: true
       completion-mode: update
+    # Moments (HourHasPassed, ...) is unused; it carries its own @EnableScheduling, which would run every
+    # @Scheduled job on api-only instances too (ADR-12, app.runtime.roles).
+    moments:
+      enabled: false
 
   docker:
     compose:
@@ -111,6 +115,12 @@ springdoc:
     path: /swagger-ui.html
 
 app:
+  runtime:
+    # ADR-12: api, realtime, worker (comma separated). Scheduled jobs run only with worker. Default: all three.
+    roles: ${APP_RUNTIME_ROLES:api,realtime,worker}
+  scheduler-lock:
+    # NFR-20 (ShedLock, setup-local section 12): how long a finished job keeps its lock. Tests use PT0S.
+    lock-at-least-for: ${SCHEDULER_LOCK_AT_LEAST_FOR:PT20S}
   datasource:
     read:
       # Read replica for read-only transactions such as discovery (FR-DC-12). Empty = use the primary.

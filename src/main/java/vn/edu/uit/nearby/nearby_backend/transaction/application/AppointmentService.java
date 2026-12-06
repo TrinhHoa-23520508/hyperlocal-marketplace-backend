@@ -121,7 +121,7 @@ public class AppointmentService {
 	 * The reported party contests: the appointment is DISPUTED and the transaction is
 	 * held until Moderation decides (TX-W3).
 	 */
-	public Appointment contestNoShow(UUID userId, UUID appointmentId) {
+	Appointment contestNoShow(UUID userId, UUID appointmentId) {
 		Locked locked = lock(userId, appointmentId);
 		Instant now = transitions.now();
 		locked.appointment().contestNoShow(userId, now);

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
@@ -68,15 +69,18 @@ class AdminRoleMatrixTests {
 	}
 
 	@Test
-	@DisplayName("AdminPermissions has one constant per permission and no other")
+	@DisplayName("AdminPermissions has one constant per permission, plus only the named W07 read combination")
 	void noStrayConstants() {
 		List<String> constants = Arrays.stream(AdminPermissions.class.getFields())
 			.filter(field -> Modifier.isStatic(field.getModifiers()))
 			.map(Field::getName)
 			.toList();
+		List<String> expected = new ArrayList<>(Arrays.stream(AdminPermission.values()).map(Enum::name).toList());
+		expected.add("DISPUTES_READ");
 
-		assertThat(constants)
-			.containsExactlyInAnyOrder(Arrays.stream(AdminPermission.values()).map(Enum::name).toArray(String[]::new));
+		assertThat(constants).containsExactlyInAnyOrderElementsOf(expected);
+		assertThat(AdminPermissions.DISPUTES_READ)
+			.isEqualTo(AdminPermissions.DISPUTES_DECIDE + " or " + AdminPermissions.DISPUTES_APPROVE_MONEY);
 	}
 
 }

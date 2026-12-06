@@ -1,6 +1,5 @@
 package vn.edu.uit.nearby.nearby_backend.transaction.application;
 
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -10,6 +9,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,11 +20,9 @@ import vn.edu.uit.nearby.nearby_backend.listing.OpenOfferCounts;
 import vn.edu.uit.nearby.nearby_backend.listing.OpenTransactionCheck;
 import vn.edu.uit.nearby.nearby_backend.listing.SellerTradeHistory;
 import vn.edu.uit.nearby.nearby_backend.transaction.CompletedCounts;
-import vn.edu.uit.nearby.nearby_backend.transaction.TransactionHold;
 import vn.edu.uit.nearby.nearby_backend.transaction.TransactionLookup;
 import vn.edu.uit.nearby.nearby_backend.transaction.TransactionPaymentStatus;
 import vn.edu.uit.nearby.nearby_backend.transaction.TransactionSnapshot;
-import vn.edu.uit.nearby.nearby_backend.transaction.domain.Actor;
 import vn.edu.uit.nearby.nearby_backend.transaction.domain.PaymentMethod;
 import vn.edu.uit.nearby.nearby_backend.transaction.domain.Transaction;
 import vn.edu.uit.nearby.nearby_backend.transaction.domain.TransactionStatus;
@@ -33,13 +31,14 @@ import vn.edu.uit.nearby.nearby_backend.transaction.infrastructure.TransactionRe
 
 /**
  * The transaction module's answers to other modules: the SPIs Listing, Area and Identity
- * defined (registers LS-W1, LS-W2, LS-W6, AR-W1, ID-W3) and the facades Payment, Chat,
- * Reputation and Moderation call. Every method joins the caller's database transaction.
+ * defined (registers LS-W1, LS-W2, LS-W6, AR-W1, ID-W3) and the facades Payment, Chat and
+ * Reputation call; Moderation's hold is {@code TransactionHoldService}. Every method
+ * joins the caller's database transaction.
  */
 @Service
 @Transactional
 public class TransactionModuleApi implements OpenTransactionCheck, SellerTradeHistory, OpenOfferCounts,
-		AreaRemovalBlocker, AccountDeletionBlocker, TransactionLookup, TransactionHold, TransactionPaymentStatus {
+		AreaRemovalBlocker, AccountDeletionBlocker, TransactionLookup, TransactionPaymentStatus {
 
 	/**
 	 * {@code ACCOUNT_DELETION_BLOCKED} blocker codes (FR-ID-16).
@@ -144,6 +143,15 @@ public class TransactionModuleApi implements OpenTransactionCheck, SellerTradeHi
 
 	@Override
 	@Transactional(readOnly = true)
+	public List<TransactionSnapshot> recentOf(UUID userId, int limit) {
+		return transactions.findRecentOfParty(userId, PageRequest.ofSize(limit))
+			.stream()
+			.map(TransactionModuleApi::snapshotOf)
+			.toList();
+	}
+
+	@Override
+	@Transactional(readOnly = true)
 	public long completedCount(UUID userId) {
 		return transactions.countByPartyAndStatus(userId, TransactionStatus.COMPLETED);
 	}
@@ -153,31 +161,6 @@ public class TransactionModuleApi implements OpenTransactionCheck, SellerTradeHi
 	public CompletedCounts completedCounts(UUID userId) {
 		return new CompletedCounts(transactions.countByBuyerIdAndStatus(userId, TransactionStatus.COMPLETED),
 				transactions.countBySellerIdAndStatus(userId, TransactionStatus.COMPLETED));
-	}
-
-	/**
-	 * TX-W1, TX-W3: holding an already held transaction changes nothing.
-	 */
-	@Override
-	public void hold(UUID transactionId, UUID moderatorOrReporterId, String reason) {
-		Transaction transaction = transitions.lock(transactionId);
-		if (transaction.isOnHold()) {
-			return;
-		}
-		transitions.record(transaction, transaction.hold(Actor.user(moderatorOrReporterId), reason, transitions.now()),
-				null);
-	}
-
-	/**
-	 * TX-W2: resuming a transaction that is not held changes nothing. The other dispute
-	 * outcomes (cancel with refund, release) arrive with Moderation.
-	 */
-	@Override
-	public void resume(UUID transactionId, UUID moderatorId, String reason) {
-		Transaction transaction = transitions.lock(transactionId);
-		Instant now = transitions.now();
-		transaction.resume(Actor.admin(moderatorId), reason, now)
-			.ifPresent(entry -> transitions.record(transaction, entry, null));
 	}
 
 	@Override
@@ -202,7 +185,8 @@ public class TransactionModuleApi implements OpenTransactionCheck, SellerTradeHi
 	private static TransactionSnapshot snapshotOf(Transaction t) {
 		return new TransactionSnapshot(t.getId(), t.getListingId(), t.getBuyerId(), t.getSellerId(),
 				t.getStatus().name(), t.getListPrice(), t.getCurrentPrice(), t.getPaymentMethod().name(),
-				t.getPaymentStatus(), t.isOnHold(), t.getVersion(), t.getCompletedAt(), t.isAutoConfirmed());
+				t.getPaymentStatus(), t.isOnHold(), t.getVersion(), t.getCompletedAt(), t.isAutoConfirmed(),
+				t.getCancelledAt());
 	}
 
 }

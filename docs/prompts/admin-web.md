@@ -1,12 +1,12 @@
 # Prompt: design and build the Nearby Admin Console (web)
 
-Read [`README.md`](README.md) first for the context to attach and the workflow. Copy everything below the line into your AI coding tool, together with [`docs/api/admin-api.md`](../api/admin-api.md) (flows FA-W01, FA-W02, FA-W15, FA-W16, FA-W08), flow F14 of [`docs/api/identity-api.md`](../api/identity-api.md#f14-find-a-user-and-act-uc-ad-0407-w05--w06), flow FP10 of [`docs/api/payment-api.md`](../api/payment-api.md) and [`docs/api/openapi.yml`](../api/openapi.yml). It describes only the screens the backend serves today; do not invent other screens or endpoints.
+Read [`README.md`](README.md) first for the context to attach and the workflow. Copy everything below the line into your AI coding tool, together with [`docs/api/admin-api.md`](../api/admin-api.md) (flows FA-W01, FA-W02, FA-W15, FA-W16, FA-W08), flows FW3, FW5, FW6, FW7 of [`docs/api/moderation-api.md`](../api/moderation-api.md), the design plan [`docs/plans/admin-web-ui-plan.md`](../plans/admin-web-ui-plan.md), flow F14 of [`docs/api/identity-api.md`](../api/identity-api.md#f14-find-a-user-and-act-uc-ad-0407-w05--w06), flow FP10 of [`docs/api/payment-api.md`](../api/payment-api.md) and [`docs/api/openapi.yml`](../api/openapi.yml). It describes only the screens the backend serves today; do not invent other screens or endpoints.
 
 ---
 
 ## Role and goal
 
-You are a senior frontend engineer and product designer. Design and build **Nearby Admin Console**, the internal web app the staff of *Nearby* (a hyperlocal second-hand marketplace for Vietnam) use to sign in with a password and an authenticator code (W01), read the dashboard (W02), find users and sanction them (W05, W06), run payments, refunds and payouts (W08), read the audit log (W15) and manage staff accounts and roles (W16). The backend is a Spring Boot REST API that already exists; your job is the web client only.
+You are a senior frontend engineer and product designer. Design and build **Nearby Admin Console**, the internal web app the staff of *Nearby* (a hyperlocal second-hand marketplace for Vietnam) use to sign in with a password and an authenticator code (W01), read the dashboard (W02), clear the report queue (W03), find users and open User 360 (W05), sanction and review appeals (W06), decide disputes with Finance approval (W07), run payments, refunds and payouts (W08), read the audit log (W15) and manage staff accounts and roles (W16). The backend is a Spring Boot REST API that already exists; your job is the web client only.
 
 Deliver a working, tested app, not a mock-up. The UI language is **Vietnamese**; code, identifiers and comments are English.
 
@@ -65,7 +65,8 @@ Build the menu and the route guards from `adminRoles` with this matrix (the serv
 | Screen | MODERATOR | FINANCE | SUPPORT | SUPER_ADMIN |
 |---|---|---|---|---|
 | W02 Bảng điều khiển | read | read | read | full |
-| W05 Người dùng, W06 Xử phạt | ✓ | | | ✓ |
+| W03 Báo cáo, W05 Người dùng, W06 Xử phạt và kháng nghị | ✓ | | | ✓ |
+| W07 Tranh chấp | decide | read + approve money | | ✓ |
 | W08 Thanh toán, hoàn tiền, chi trả | | ✓ | | ✓ |
 | W15 Audit log, W16 Tài khoản quản trị | | | | ✓ |
 
@@ -77,7 +78,10 @@ Several roles give the union. A route the roles do not allow shows a 403 page, n
 |---|---|
 | W02 | `GET /admin/statistics?from=&to=&granularity=DAY\|WEEK\|MONTH` |
 | W05 | `GET /admin/users?query=&status=&cursor=&limit=`, `GET /admin/users/{id}` |
-| W06 | `POST /admin/users/{id}/suspend {days: 1\|7\|30, reason}`, `POST /admin/users/{id}/lock {reason}`, `POST /admin/users/{id}/unlock {reason}` |
+| W03 | `GET /admin/reports`, `GET /admin/reports/{id}`, `POST /admin/reports/{id}/claim\|reassign\|decision`, `POST /admin/reports/bulk-decision` ([moderation-api.md](../api/moderation-api.md) FW3) |
+| W05 360 | `GET /admin/users/{id}/360` (FW5) |
+| W06 | `POST /admin/sanctions`, `GET /admin/sanctions`, `POST /admin/sanctions/{id}/lift`, `GET /admin/appeals`, `GET /admin/appeals/{id}`, `POST /admin/appeals/{id}/claim\|decision` (FW6) |
+| W07 | `GET /admin/disputes`, `GET /admin/disputes/{id}`, `GET .../transcript`, `POST .../claim\|evidence\|resolution`, Finance `POST .../approve\|reject-proposal` (FW7) |
 | W08 | `GET /admin/payments?status=`, `GET /admin/refunds?status=REFUND_FAILED`, `POST /admin/refunds/{id}/retry`, `POST /admin/payouts/batches`, `GET /admin/payouts/batches/{ref}`, `GET /admin/payouts/batches/{ref}/csv`, `POST /admin/payouts/batches/{ref}/mark-paid`, `POST /admin/payouts/{id}/mark-failed {reason}`; every POST needs an `Idempotency-Key` header (a UUID created once per action, reused on retry) |
 | W15 | `GET /admin/audit-log?actorId=&action=&targetType=&targetId=&from=&to=&cursor=&limit=` |
 | W16 | `GET /admin/staff`, `POST /admin/staff`, `PUT /admin/staff/{id}/roles`, `POST /admin/staff/{id}/disable {reason}`, `POST /admin/staff/{id}/reset-totp {reason?}` |
@@ -105,22 +109,15 @@ Then redirect to the requested route (default W02). Tell the user that a code wo
 - Range picker (presets 7 ngày, 30 ngày, tháng này; at most 366 days) and a DAY / WEEK / MONTH toggle, both in the URL.
 - KPI tiles: người dùng hoạt động (the last bucket for DAY), người dùng mới, tin đăng mới, GMV (sum of `gmvByPaymentMethod`, formatted `1.234.567 ₫`), tỉ lệ xác minh khu vực (`verificationSuccessRate` as %), báo cáo.
 - Charts: active users (line), new users and new listings (bars), transactions by status (stacked bars), GMV by payment method (stacked bars).
-- A key missing from a map means 0. `reports` stays 0 until the moderation module ships: show the tile with a "Sắp có" hint, not an error.
+- A key missing from a map means 0. `reports` counts the reports created in the range.
 
 ### W05 - Tìm người dùng (`/users`) and User 360 (`/users/:userId`)
 
 Follow flow F14 of identity-api: debounced search (phone, email, name) and status filter in the URL; table with name, phone (`+84 912 345 678`), email, status badge (colour **and** text), created time; "Tải thêm" with `nextCursor` (no page numbers). The detail page shows the account fields and the W06 action area. Badges: `ACTIVE` Hoạt động (green), `SUSPENDED` Tạm khoá đến <date> (amber), `BANNED` Bị cấm (red), `PENDING_DELETION` Chờ xoá (slate), `DELETED` Đã xoá (grey).
 
-### W06 - Xử phạt (dialogs on User 360)
+### W03, W06, W07 and User 360
 
-| Current status | Actions |
-|---|---|
-| `ACTIVE` | "Tạm khoá" (1/7/30 ngày + reason), "Cấm vĩnh viễn" (reason + type the display name) |
-| `SUSPENDED` | "Cấm vĩnh viễn", "Gỡ tạm khoá" |
-| `BANNED` | "Gỡ cấm" |
-| `PENDING_DELETION`, `DELETED`, any `ADMIN` account, yourself | none, with a note |
-
-Errors: `400 INVALID_SUSPENSION_PERIOD`, `403 CANNOT_LOCK_OWN_ACCOUNT` / `CANNOT_LOCK_ADMIN`, `404 USER_NOT_FOUND`, `409 ACCOUNT_STATUS_CONFLICT` / `CONCURRENT_MODIFICATION` (close and refetch). Every sanction is audited, so the reason is required. The moderation module will move sanctions to its own endpoints with appeals: keep the dialogs in one feature folder so they can be re-pointed.
+Built by the moderation module (2026-12-06). The full screen design, routes, components and API integration are in [`../plans/admin-web-ui-plan.md`](../plans/admin-web-ui-plan.md); the endpoints and errors in [`../api/moderation-api.md`](../api/moderation-api.md) flows FW3, FW5, FW6 and FW7. The old `/admin/users/{id}/lock|suspend|unlock` endpoints are removed.
 
 ### W08 - Thanh toán, hoàn tiền, chi trả (`/finance`)
 

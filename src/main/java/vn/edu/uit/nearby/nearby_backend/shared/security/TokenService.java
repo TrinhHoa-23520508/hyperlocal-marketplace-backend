@@ -76,6 +76,18 @@ public class TokenService {
 		return encode(claims.build());
 	}
 
+	/**
+	 * Moderation plan D4: a sanctioned account cannot sign in, yet must reach A36 to
+	 * appeal (FR-MD-06). This token carries role APPEAL and the one sanction it may read
+	 * and appeal, for {@link SecurityConstants#APPEAL_TOKEN_TTL}.
+	 */
+	public AccessToken issueAppealToken(UUID userId, UUID sanctionId) {
+		Instant issuedAt = clock.instant();
+		return encode(claimsFor(userId, Roles.APPEAL).expiresAt(issuedAt.plus(SecurityConstants.APPEAL_TOKEN_TTL))
+			.claim(SecurityConstants.APPEAL_SANCTION_CLAIM, sanctionId.toString())
+			.build());
+	}
+
 	private JwtClaimsSet.Builder claimsFor(UUID userId, String role) {
 		Instant issuedAt = clock.instant();
 		return JwtClaimsSet.builder()

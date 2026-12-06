@@ -24,6 +24,7 @@ import vn.edu.uit.nearby.nearby_backend.transaction.domain.Transaction;
 import vn.edu.uit.nearby.nearby_backend.transaction.domain.TransactionStatus;
 import vn.edu.uit.nearby.nearby_backend.transaction.infrastructure.AppointmentRepository;
 import vn.edu.uit.nearby.nearby_backend.transaction.infrastructure.TransactionRepository;
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 
 /**
  * The trade jobs of SRS appendix B, every 5 minutes: UC-SY-02 expiry, UC-SY-03
@@ -78,6 +79,7 @@ public class TradeJobs {
 	}
 
 	@Scheduled(cron = EVERY_5_MINUTES, zone = VIETNAM_ZONE)
+	@SchedulerLock(name = "transaction.TradeJobs.runAll")
 	public void runAll() {
 		Instant now = clock.instant().truncatedTo(ChronoUnit.MILLIS);
 		expireAt(now);

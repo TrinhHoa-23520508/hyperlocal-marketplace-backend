@@ -13,6 +13,7 @@ import vn.edu.uit.nearby.nearby_backend.reputation.domain.Penalty;
 import vn.edu.uit.nearby.nearby_backend.reputation.domain.TriggerType;
 import vn.edu.uit.nearby.nearby_backend.reputation.infrastructure.PenaltyRepository;
 import vn.edu.uit.nearby.nearby_backend.shared.event.EventIds;
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 
 /**
  * Plan D3, every 15 minutes: a late cancellation nobody disputed within
@@ -38,6 +39,7 @@ public class PenaltyActivationJob {
 	}
 
 	@Scheduled(cron = ReviewPublicationJob.EVERY_15_MINUTES, zone = ReviewPublicationJob.VIETNAM_ZONE)
+	@SchedulerLock(name = "reputation.PenaltyActivationJob.run")
 	@Transactional
 	public void run() {
 		runAt(clock.instant());

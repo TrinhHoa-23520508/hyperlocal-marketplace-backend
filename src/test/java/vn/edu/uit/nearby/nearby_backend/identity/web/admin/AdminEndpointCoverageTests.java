@@ -3,11 +3,9 @@ package vn.edu.uit.nearby.nearby_backend.identity.web.admin;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -20,7 +18,6 @@ import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
 import vn.edu.uit.nearby.nearby_backend.shared.constant.ApiPaths;
-import vn.edu.uit.nearby.nearby_backend.shared.security.AdminPermission;
 import vn.edu.uit.nearby.nearby_backend.shared.security.AdminPermissions;
 import vn.edu.uit.nearby.nearby_backend.support.IntegrationTest;
 
@@ -31,9 +28,7 @@ import vn.edu.uit.nearby.nearby_backend.support.IntegrationTest;
 @IntegrationTest
 class AdminEndpointCoverageTests {
 
-	private static final Set<String> PERMISSION_EXPRESSIONS = Arrays.stream(AdminPermission.values())
-		.map(AdminPermissions::expressionFor)
-		.collect(Collectors.toSet());
+	private static final Set<String> PERMISSION_EXPRESSIONS = AdminPermissions.expressions();
 
 	@Autowired
 	@Qualifier("requestMappingHandlerMapping")

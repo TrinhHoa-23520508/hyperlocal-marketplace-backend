@@ -29,8 +29,8 @@ import vn.edu.uit.nearby.nearby_backend.support.IntegrationTest;
 /**
  * FR-AD-02 acceptance: "Kiểm thử tự động theo từng vai trò và nhóm endpoint xác nhận ma
  * trận" ({@code tab:perm-admin}); NFR-30: no admin-web session with TOTP → 401/403. One
- * representative endpoint per R1 screen group built in this branch (W03, W06 appeals and
- * W07 come with the moderation module).
+ * representative endpoint per R1 screen group; W07 is split into the reads (moderator and
+ * Finance) and the money approval (Finance, "Hành động tiền").
  */
 @IntegrationTest
 class AdminPermissionMatrixIntegrationTests {
@@ -44,9 +44,11 @@ class AdminPermissionMatrixIntegrationTests {
 	@ParameterizedTest(name = "{0} {1}: MODERATOR={2} FINANCE={3} SUPPORT={4} SUPER_ADMIN={5}")
 	@DisplayName("FR-AD-02: role x endpoint group of tab:perm-admin")
 	@CsvSource({ "W02 statistics, STATISTICS, true, true, true, true",
-			"W05 user search, USERS, true, false, false, true", "W06 sanctions, LOCK, true, false, false, true",
-			"W08 finance, PAYMENTS, false, true, false, true", "W15 audit log, AUDIT, false, false, false, true",
-			"W16 staff, STAFF, false, false, false, true" })
+			"W05 user search, USERS, true, false, false, true", "W03 reports, REPORTS, true, false, false, true",
+			"W06 sanctions, SANCTIONS, true, false, false, true",
+			"W07 disputes (read), DISPUTES, true, true, false, true",
+			"W07 money approval, APPROVE, false, true, false, true", "W08 finance, PAYMENTS, false, true, false, true",
+			"W15 audit log, AUDIT, false, false, false, true", "W16 staff, STAFF, false, false, false, true" })
 	void matrix(String screen, Endpoint endpoint, boolean moderator, boolean finance, boolean support,
 			boolean superAdmin) throws Exception {
 		assertAllowed(endpoint, AdminRole.MODERATOR, moderator);
@@ -90,16 +92,19 @@ class AdminPermissionMatrixIntegrationTests {
 
 	enum Endpoint {
 
-		STATISTICS, USERS, LOCK, PAYMENTS, AUDIT, STAFF;
+		STATISTICS, USERS, REPORTS, SANCTIONS, DISPUTES, APPROVE, PAYMENTS, AUDIT, STAFF;
 
 		MockHttpServletRequestBuilder request() {
 			return switch (this) {
 				case STATISTICS ->
 					get("/api/v1/admin/statistics").param("from", "2026-11-01").param("to", "2026-11-02");
 				case USERS -> get("/api/v1/admin/users");
-				case LOCK ->
-					post("/api/v1/admin/users/{id}/lock", UUID.randomUUID()).contentType(MediaType.APPLICATION_JSON)
-						.content("{\"reason\":\"matrix test\"}");
+				case REPORTS -> get("/api/v1/admin/reports");
+				case SANCTIONS -> get("/api/v1/admin/sanctions");
+				case DISPUTES -> get("/api/v1/admin/disputes");
+				case APPROVE -> post("/api/v1/admin/disputes/{id}/approve", UUID.randomUUID())
+					.contentType(MediaType.APPLICATION_JSON)
+					.content("{\"version\":0}");
 				case PAYMENTS -> get("/api/v1/admin/payments");
 				case AUDIT -> get("/api/v1/admin/audit-log");
 				case STAFF -> get("/api/v1/admin/staff");
