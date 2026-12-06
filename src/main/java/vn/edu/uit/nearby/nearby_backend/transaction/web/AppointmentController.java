@@ -101,26 +101,14 @@ public class AppointmentController {
 			description = TransactionController.IDEMPOTENCY_KEY_DESCRIPTION)
 	@PostMapping("/{appointmentId}/report-no-show")
 	@ApiResponse(responseCode = "200",
-			description = "NO_SHOW_REPORTED; the other party may contest for 48 hours " + "(contestDeadlineAt)")
+			description = "NO_SHOW_REPORTED; the other party may contest until contestDeadlineAt by opening a "
+					+ "NO_SHOW dispute (POST /disputes, moderation plan D5)")
 	@ApiResponse(responseCode = "404", description = NOT_FOUND)
 	@ApiResponse(responseCode = "409",
 			description = "INVALID_APPOINTMENT_STATE: not CONFIRMED, or before the 30-minute "
 					+ "grace period (reportableFrom)")
 	public AppointmentView reportNoShow(@PathVariable UUID appointmentId) {
 		return AppointmentView.of(appointments.reportNoShow(CurrentUser.requireId(), appointmentId));
-	}
-
-	@Operation(operationId = "contestNoShow",
-			summary = "Contest a no-show report within 48 hours; the transaction is held for Moderation (FR-TX-11)")
-	@Idempotent
-	@Parameter(name = HeaderNames.IDEMPOTENCY_KEY, in = ParameterIn.HEADER, required = true,
-			description = TransactionController.IDEMPOTENCY_KEY_DESCRIPTION)
-	@PostMapping("/{appointmentId}/contest-no-show")
-	@ApiResponse(responseCode = "403", description = "ACCESS_DENIED: only the party reported absent")
-	@ApiResponse(responseCode = "404", description = NOT_FOUND)
-	@ApiResponse(responseCode = "409", description = "INVALID_APPOINTMENT_STATE: not reported, or the window closed")
-	public AppointmentView contestNoShow(@PathVariable UUID appointmentId) {
-		return AppointmentView.of(appointments.contestNoShow(CurrentUser.requireId(), appointmentId));
 	}
 
 }

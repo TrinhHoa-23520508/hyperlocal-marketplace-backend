@@ -10,6 +10,7 @@ import jakarta.persistence.LockModeType;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -108,5 +109,8 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
 		long getOffers();
 
 	}
+
+	@Query("SELECT t FROM Transaction t WHERE t.buyerId = :userId OR t.sellerId = :userId ORDER BY t.createdAt DESC, t.id DESC")
+	List<Transaction> findRecentOfParty(@Param("userId") UUID userId, Pageable page);
 
 }

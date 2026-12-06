@@ -71,7 +71,7 @@ The `actions` array of the detail lists what the caller may send now: `ACCEPT`, 
 | 16 | `POST /appointments/{id}/reschedule` `{meetAt, placeName, point?, note?}` | 201 | FR-TX-07 |
 | 17 | `POST /appointments/{id}/cancel` | 200 | FR-TX-07 |
 | 18 | `POST /appointments/{id}/report-no-show` | 200 | FR-TX-11, UC-TX-10 |
-| 19 | `POST /appointments/{id}/contest-no-show` | 200 | FR-TX-11 |
+| 19 | *removed 2026-12-06*: contest with `POST /disputes` `{type: "NO_SHOW", appointmentId}` ([moderation-api.md](moderation-api.md) FM2) | — | FR-TX-11 |
 
 ## Business flows per screen
 
@@ -120,7 +120,7 @@ The `actions` array of the detail lists what the caller may send now: `ACCEPT`, 
 ### FT7. No-show (UC-TX-10; A22)
 
 1. From 30 minutes after a CONFIRMED meeting either party may `POST /appointments/{id}/report-no-show`. Before that: `409 INVALID_APPOINTMENT_STATE`.
-2. The other party has 48 hours (`contestDeadlineAt`) to `POST /appointments/{id}/contest-no-show`. Contesting holds the transaction (`onHold: true`) until Moderation decides (TX-W3).
+2. The other party has 48 hours (`contestDeadlineAt`) to contest by opening a NO_SHOW dispute: `POST /disputes` `{type: "NO_SHOW", appointmentId, reasonCode, description}` ([moderation-api.md](moderation-api.md) FM2). The appointment becomes DISPUTED and the transaction is held (`onHold: true`) until Moderation decides: REJECTED confirms the no-show, UPHELD (or RESTORE_SCORE) keeps the absent party's score; withdrawing the dispute confirms it.
 3. If nobody contests, the job confirms the no-show (NO_SHOW_CONFIRMED, event `NoShowConfirmed`).
 
 ### FT8. History (UC-TX-11; A21)
@@ -152,9 +152,9 @@ The module implements the SPIs `listing.OpenTransactionCheck`, `listing.SellerTr
 
 | ID | What waits | Waits for | Today | Hook |
 |---|---|---|---|---|
-| TX-W1 | Report a problem with the item opens a dispute (FR-TX-09) | Moderation | No button | `TransactionHold`, `onHold` |
-| TX-W2 | Dispute outcome resumes, cancels with refund, or releases | Moderation | Nothing resumes | `TransactionHold.resume` |
-| TX-W3 | A contested no-show opens a NO_SHOW dispute | Moderation | Contest recorded, transaction on hold | `TransactionHold` |
+| TX-W1 | Report a problem with the item opens a dispute (FR-TX-09) | Moderation | **Closed 2026-12-06**: `REPORT_PROBLEM` action, `POST /disputes` | `TransactionHold`, `onHold` |
+| TX-W2 | Dispute outcome resumes, cancels with refund, or releases | Moderation | **Closed 2026-12-06**: `TransactionHold.settle` RESUME / CANCEL / COMPLETE | `TransactionHold` |
+| TX-W3 | A contested no-show opens a NO_SHOW dispute | Moderation | **Closed 2026-12-06**: NO_SHOW dispute, `settleNoShow` | `TransactionHold` |
 | TX-W4 | Late cancellation and no-show penalties (BR-13) | Reputation | Events only | The events |
 | TX-W5 | Review invitation after completion; completed count on profiles | Reputation | No review | `TransactionCompleted`, `TransactionLookup` |
 
@@ -181,4 +181,9 @@ What the app should do about them today: hide "Báo có vấn đề"; show `onHo
 
 ## Breaking changes
 
-None. The module is new; V17 rebuilt the unused V4 `transactions` tables.
+| Date | Change | What the client must do |
+|---|---|---|
+| 2026-12-06 | `POST /appointments/{id}/contest-no-show` is **removed** (moderation plan D5); contesting is a NO_SHOW dispute | "Tôi không vắng mặt" opens A35 with type NO_SHOW |
+| 2026-12-06 | `actions` may contain `REPORT_PROBLEM`: ACCEPTED and not held, or COMPLETED/CANCELLED within `dispute.window_days` = 7 (FR-TX-09, D6) | Show "Báo cáo vấn đề" opening A35 |
+
+V17 rebuilt the unused V4 `transactions` tables.

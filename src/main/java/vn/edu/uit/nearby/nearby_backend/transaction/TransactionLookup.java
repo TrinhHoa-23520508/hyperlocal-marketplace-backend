@@ -1,5 +1,6 @@
 package vn.edu.uit.nearby.nearby_backend.transaction;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -21,5 +22,11 @@ public interface TransactionLookup {
 	 * {@code user_trade_stats} (reputation plan D4).
 	 */
 	CompletedCounts completedCounts(UUID userId);
+
+	/**
+	 * User 360 (FR-MD-09): the user's latest transactions as buyer or seller, newest
+	 * first.
+	 */
+	List<TransactionSnapshot> recentOf(UUID userId, int limit);
 
 }

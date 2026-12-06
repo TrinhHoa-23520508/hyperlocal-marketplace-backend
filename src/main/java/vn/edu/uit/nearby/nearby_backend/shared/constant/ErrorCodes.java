@@ -84,13 +84,7 @@ public final class ErrorCodes {
 
 	public static final String LOCATION_CONSENT_REQUIRED = "LOCATION_CONSENT_REQUIRED";
 
-	public static final String CANNOT_LOCK_OWN_ACCOUNT = "CANNOT_LOCK_OWN_ACCOUNT";
-
-	public static final String CANNOT_LOCK_ADMIN = "CANNOT_LOCK_ADMIN";
-
 	public static final String ACCOUNT_STATUS_CONFLICT = "ACCOUNT_STATUS_CONFLICT";
-
-	public static final String INVALID_SUSPENSION_PERIOD = "INVALID_SUSPENSION_PERIOD";
 
 	public static final String ACCOUNT_DELETION_BLOCKED = "ACCOUNT_DELETION_BLOCKED";
 

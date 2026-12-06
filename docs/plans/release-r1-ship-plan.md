@@ -117,3 +117,13 @@ Each package follows SKILL.md steps 4–13 (step 14 where a technology is new), 
 | P-4 | X-W3 / AD-W2 thresholds | Defer per OI-13 (SRS says "after the first load test"); keep the rows Open with that reason |
 | P-5 | Reading R20 (reason code → target types), still unconfirmed | Accept as written in `moderation-admin-plan.md` §13 |
 | P-6 | Approval mode | Approve WP-1..WP-4 as one block (S-2) and WP-5..WP-7 as another; I stop only on an SRS question or at a block end |
+
+## 8. Progress (2026-12-06)
+
+| WP | Status | Evidence |
+|---|---|---|
+| WP-1..WP-4 Moderation M2–M6 | **Done** | `moderation-admin-plan.md` §14; full build 2498 tests green; Postman `nearby-moderation` 41/41 against `bootRun` |
+| WP-5 ShedLock | **Done** | V22, 20 locked jobs; `ScheduledJobLockTests`, `SchedulerLockIntegrationTests`; two-instance manual test `setup-local.md` §12. X-W2 closed |
+| WP-6 Runtime roles | **Done** (P-3 scope) | `APP_RUNTIME_ROLES` = api / realtime / worker (the SRS's three names, not `all`/`api`/`worker`: default = all three); scheduling only with `worker`; Spring Modulith Moments switched off (it enabled scheduling by itself); compose `app-1`, `app-2`, `worker`; `RuntimeRoleTests`, `ApiRoleContextIntegrationTests`, manual test `setup-local.md` §13. PM-W5 closed for jobs; NT-W5 open (R2) |
+| WP-7 Release regression | **Done for the backend** | `./gradlew build` green; `openapi.yml` regenerated from the running app; moderation collection run. Not run by me: the other Postman collections end-to-end (Newman not installed), real VNPAY sandbox, FCM, production VM |
+| Extra | Admin web UI plan, env guide | `docs/plans/admin-web-ui-plan.md`, `docs/env-config.md` |

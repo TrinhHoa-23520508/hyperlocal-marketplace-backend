@@ -95,7 +95,7 @@ class NotificationTypeTests {
 	private static Map<String, String> argumentsFor(NotificationType type) {
 		Map<String, String> arguments = new HashMap<>();
 		for (String name : new String[] { "sender", "place", "deadline", "preview", "expiresOn", "until", "buyer",
-				"seller", "price", "listing", "time", "amount", "partner", "outcome" }) {
+				"seller", "price", "listing", "time", "amount", "partner", "outcome", "reason" }) {
 			arguments.put(name, name + "-value");
 		}
 		return arguments;

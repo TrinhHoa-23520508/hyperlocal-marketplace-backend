@@ -11,6 +11,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import vn.edu.uit.nearby.nearby_backend.payment.infrastructure.WebhookEventRepository;
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
+import vn.edu.uit.nearby.nearby_backend.shared.config.SchedulerLockConfig;
 
 /**
  * The payment jobs (plan "Jobs"; ShedLock waits for X-W2, the worker role for PM-W5).
@@ -56,6 +58,7 @@ class PaymentJobs {
 	 * FR-PM-05 status query and link expiry (FP6).
 	 */
 	@Scheduled(cron = EVERY_MINUTE, zone = VIETNAM)
+	@SchedulerLock(name = "payment.PaymentJobs.queryPendingPayments")
 	void queryPendingPayments() {
 		statusQuery.runAt(clock.instant());
 	}
@@ -64,6 +67,7 @@ class PaymentJobs {
 	 * FR-PM-08 retries (PD-8).
 	 */
 	@Scheduled(cron = EVERY_MINUTE, zone = VIETNAM)
+	@SchedulerLock(name = "payment.PaymentJobs.retryRefunds")
 	void retryRefunds() {
 		refunds.attemptDue(clock.instant());
 	}
@@ -72,6 +76,7 @@ class PaymentJobs {
 	 * UC-SY-13: releases that waited for a dispute or an event still in the outbox.
 	 */
 	@Scheduled(cron = EVERY_FIVE_MINUTES, zone = VIETNAM)
+	@SchedulerLock(name = "payment.PaymentJobs.releaseCompleted")
 	void releaseCompleted() {
 		releases.releaseDue();
 	}
@@ -80,6 +85,8 @@ class PaymentJobs {
 	 * Callbacks are kept {@code payment.webhook_retention_months} (retention table).
 	 */
 	@Scheduled(cron = DAILY_AT_03, zone = VIETNAM)
+	@SchedulerLock(name = "payment.PaymentJobs.purgeOldCallbacks",
+			lockAtMostFor = SchedulerLockConfig.LONG_JOB_LOCK_AT_MOST_FOR)
 	@Transactional
 	public void purgeOldCallbacks() {
 		purgeOldCallbacksAt(clock.instant());

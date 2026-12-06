@@ -12,6 +12,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import vn.edu.uit.nearby.nearby_backend.reputation.domain.TriggerType;
 import vn.edu.uit.nearby.nearby_backend.reputation.infrastructure.UserTradeStatsRepository;
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
+import vn.edu.uit.nearby.nearby_backend.shared.config.SchedulerLockConfig;
 
 /**
  * UC-SY-01 at 03:00 Vietnam time (FR-RP-09, ADR-06): every user with a stats row is
@@ -44,6 +46,8 @@ public class NightlyRecomputeJob {
 	}
 
 	@Scheduled(cron = AT_3_AM, zone = ReviewPublicationJob.VIETNAM_ZONE)
+	@SchedulerLock(name = "reputation.NightlyRecomputeJob.run",
+			lockAtMostFor = SchedulerLockConfig.LONG_JOB_LOCK_AT_MOST_FOR)
 	@Transactional
 	public void run() {
 		runAt(clock.instant());

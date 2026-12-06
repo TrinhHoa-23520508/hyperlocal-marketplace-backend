@@ -416,3 +416,61 @@ curl -s -X POST http://localhost:8080/api/v1/admin/auth/login -H "Content-Type: 
 | `403 ACCESS_DENIED` on every admin call | The caller's IP is outside `ADMIN_ALLOWED_CIDRS` | Empty the variable locally |
 
 **Verified.** 2026-12-02, in the admin worktree: `openssl rand -base64 32` gives a 44-character key; the Python generator of setup step 5 gives the RFC 6238 appendix B codes `287082` (T = 59 s) and `081804` (T = 1111111109) for the RFC seed, the same values `TotpTests` checks in Java. The automated tests cover the whole flow against PostgreSQL and Redis: enrollment, forced password change, wrong code, replay, lockout, 29 vs 31 minutes idle, the 8-hour limit, the append-only trigger, the encrypted seed (`AdminConsoleApiIntegrationTests`, `AdminAuthServiceIntegrationTests`, `AdminSchemaIntegrationTests`, `TotpKeyTests`). **Run 2026-12-02 on the merged `feature/payment` (`bootRun`, throwaway bootstrap admins `manualtest-*@example.com`, the Python generator of step 5):** step 1 `403 TOTP_ENROLLMENT_REQUIRED`; step 2 a 32-character secret and an `otpauth://totp/` URI; step 3 `403 PASSWORD_CHANGE_REQUIRED`; step 4 token claims `client=ADMIN_WEB`, `mfa=true`, `adminRoles=[SUPER_ADMIN]`; step 5 `200` with `totpEnrolled:true`; step 6 wrong code `401 INVALID_CREDENTIALS`, current code `200`, the same code again `401`; step 7 with `ADMIN_IDLE_TIMEOUT=1m` a refresh at once `200`, after 61 s `401 ADMIN_SESSION_EXPIRED`; step 8 `48|f`; step 9 `UPDATE`/`DELETE` refused by the trigger once the table had a row (it was empty before: see the note in step 9); step 10 `403 ACCESS_DENIED`. **Still not run:** a phone authenticator app, the CIDR allowlist. Earlier note: steps 1–10 against a running backend (`bootRun` is not started in this worktree because its ports are shared with a parallel worktree; the main session runs them at merge time), and a phone authenticator app (`oathtool` is not installed on this machine).
+
+## 12. Scheduled jobs on several instances (ShedLock, NFR-20)
+
+**What it is for.** NFR-20: "job định kỳ chỉ chạy trên một instance". Every `@Scheduled` job (20 of them: payment release and refund retries every minute, sanction and suspension expiry, retention jobs, the nightly reputation recompute, ...) takes a lock in the PostgreSQL table `shedlock` (Flyway V22) before it runs, so with two backends behind a load balancer each tick runs once. The lock is named `<module>.<Class>.<method>`; times come from the database clock (`usingDbTime`) and are stored as UTC wall time. One task is not locked on purpose: `RedisUserPresence.renewLocalSessions` renews the WebSocket sessions of its own JVM. Register row X-W2.
+
+**Setup.** Nothing to install: the table is created by Flyway on start-up. Defaults (`SchedulerLockConfig`): a crashed instance frees a lock after 10 minutes (1 hour for the nightly and retention jobs); a finished run keeps it 20 seconds (`app.scheduler-lock.lock-at-least-for`, environment variable `SCHEDULER_LOCK_AT_LEAST_FOR`), so an instance whose clock is a few seconds late cannot run the same cron tick again. Do not set it to 0 outside tests.
+
+**Manual test: two instances, one database.**
+
+1. Build once: `./gradlew bootJar`. Use a Java 25 runtime (`java -version`; the Gradle toolchain may be under `~/.jdks`).
+2. Start the containers (`docker compose up -d`), then two instances with ShedLock debug logs (Git Bash; the environment variables of section 2 must be set, `.env` is read from the working folder):
+   ```sh
+   SERVER_PORT=8080 java -jar build/libs/nearby_backend-0.0.1-SNAPSHOT.jar --logging.level.net.javacrumbs.shedlock=DEBUG > a.log 2>&1 &
+   SERVER_PORT=8081 java -jar build/libs/nearby_backend-0.0.1-SNAPSHOT.jar --logging.level.net.javacrumbs.shedlock=DEBUG --management.server.port=8091 > b.log 2>&1 &
+   ```
+3. Wait three minutes, then `grep -h "net.javacrumbs" a.log b.log | grep -E "Locked|Not executing"`. Success: for each minute and each of `payment.PaymentJobs.releaseCompleted`, `payment.PaymentJobs.retryRefunds`, `payment.PaymentJobs.queryPendingPayments`, one log says `Locked '<name>'` and the other `Not executing '<name>'. It's locked.`
+4. Database: `docker compose exec postgres psql -U nearby -d nearby -c "select name, lock_until, locked_at, locked_by from shedlock order by name"` shows one row per job that has run, `locked_by` the host name, `lock_until` ≈ `locked_at` + 20 s after a short run.
+5. Crash test: stop one instance with `kill -9` while it holds a long lock, and check that the other runs the job again only after `lock_until`.
+
+**Troubleshooting.**
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| A job never runs on any instance | A row in `shedlock` with `lock_until` far in the future (a crashed instance, a manual insert) | Wait until `lock_until`, or `DELETE FROM shedlock WHERE name = '<name>'` |
+| Every job is skipped on a new table built by hand | `lock_until`/`locked_at` created as `TIMESTAMPTZ`: ShedLock compares with `timezone('utc', CURRENT_TIMESTAMP)` and the session time zone (+07) shifts it by 7 hours | Use V22's `TIMESTAMP` columns |
+| A test calls a job twice and the second call does nothing | `lock-at-least-for` > 0 | Integration tests set `app.scheduler-lock.lock-at-least-for=PT0S` (`@IntegrationTest`) |
+| `UnsupportedClassVersionError ... class file version 69.0` | `java` on the PATH is older than 25 | Run the jar with the Java 25 toolchain |
+
+**Verified.** 2026-12-06 on this branch, steps 1–4 as written (Java 25 Corretto, two jars on 8080/8081 against the compose PostgreSQL): V22 applied on start; ticks 17:18–17:21 (+07): every minute one instance logged `Locked 'payment.PaymentJobs.retryRefunds'` / `queryPendingPayments` / `releaseCompleted` and the other `Not executing ... It's locked.`, which instance won varied per tick; at 17:20 the five-minute jobs `transaction.TradeJobs.runAll`, `moderation.ModerationJobs.expireSanctions`, `identity.SuspensionExpiryJob.liftExpiredSuspensions` ran on one instance only. `shedlock` then had 6 rows, times in UTC, `lock_until` = `locked_at` + 20 s. A first attempt with `TIMESTAMPTZ` columns skipped every run in the integration test (the troubleshooting row). Automated: `ScheduledJobLockTests` (20 jobs locked, unique names, the presence task unlocked), `SchedulerLockIntegrationTests` (a lock held by another instance skips the run; a free one runs). **Not run:** step 5 (crash while holding a long lock); covered by ShedLock's `lockAtMostFor` and the integration test's expired-lock case.
+
+## 13. Runtime roles: api, realtime, worker (ADR-12)
+
+**What it is for.** ADR-12 "một artifact, ba vai trò runtime" and the R1 topology of `ch2.tex` (2 replicas `api`+`realtime` behind Nginx, 1 `worker` replica for the scheduled jobs). `APP_RUNTIME_ROLES` (property `app.runtime.roles`) lists the roles of an instance, comma separated. In R1 only `worker` switches something: scheduled jobs (`SchedulingConfig`) exist only on an instance with it. `api` and `realtime` are accepted and documented but switch nothing off yet (they always run together in R1; decision P-3). Push notifications still go out from the instance that commits the change (register NT-W5, open).
+
+**Setup.** Locally nothing: the default is all three roles, so `./gradlew bootRun` runs the jobs as before. Production (`deploy/docker-compose.yml`): `app-1` and `app-2` have `APP_RUNTIME_ROLES=api,realtime`, `worker` has `worker`; Nginx sends traffic to `app-1` and `app-2` only; Prometheus scrapes all three. The bootstrap admin (`ADMIN_EMAIL`) is created by the worker only. An unknown role (`wroker`) or an empty list stops the start with `Unknown runtime role ... in app.runtime.roles`.
+
+Spring Modulith **Moments** is switched off (`spring.modulith.moments.enabled: false`): it brings its own `@EnableScheduling`, which made an `api` instance run every job (found by the manual test below).
+
+**Manual test.**
+
+1. `./gradlew bootJar`, then (Git Bash, section 2 variables set):
+   ```sh
+   APP_RUNTIME_ROLES=api,realtime java -jar build/libs/nearby_backend-0.0.1-SNAPSHOT.jar --logging.level.net.javacrumbs.shedlock=DEBUG > api.log 2>&1 &
+   APP_RUNTIME_ROLES=worker SERVER_PORT=8081 java -jar build/libs/nearby_backend-0.0.1-SNAPSHOT.jar --logging.level.net.javacrumbs.shedlock=DEBUG --management.server.port=8091 > worker.log 2>&1 &
+   ```
+2. After two minutes: `grep -c "Locked '" api.log` is `0`; `grep "Locked '" worker.log` lists `payment.PaymentJobs.retryRefunds` and `queryPendingPayments` every minute; `curl -s -o /dev/null -w "%{http_code}" http://localhost:8080/actuator/health` is `200`.
+3. `APP_RUNTIME_ROLES=wroker java -jar ...` stops with the message above.
+4. Production files: `cd deploy && docker compose --env-file .env.example config --quiet` exits 0, and `docker compose --env-file .env.example config | grep APP_RUNTIME_ROLES` shows `api,realtime` twice and `worker` once.
+
+**Troubleshooting.**
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| Jobs never run in production | No instance has `worker` | Check the `worker` service is up: `docker compose ps worker` |
+| An `api` instance logs `Locked '...'` | A library enabled scheduling by itself (Moments did) | `ApiRoleContextIntegrationTests` names it; switch that feature off |
+| Start fails with `Unknown runtime role` | Typo in `APP_RUNTIME_ROLES` | Use `api`, `realtime`, `worker` |
+
+**Verified.** 2026-12-06: step 4 (compose config, three services with the expected roles). Steps 1–2 first showed the `api` instance running the payment jobs on the `MessageBroker` scheduler; the cause was `spring-modulith-moments`' `@EnableScheduling`; after switching Moments off, from 20:37 to 20:39 the `api` instance logged 0 locks and answered health `200`, the worker logged both payment jobs each minute (6 locks). Automated: `RuntimeRoleTests` (roles → scheduling on/off, default all, typos stop the start), `ApiRoleContextIntegrationTests` (full application as `api,realtime`: no `ScheduledAnnotationBeanPostProcessor`). **Not run:** the production stack itself on a VM (no server here); step 3 is covered by `RuntimeRoleTests`.

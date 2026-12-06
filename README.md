@@ -66,6 +66,8 @@ flowchart LR
 ## More
 
 - [Local setup](docs/setup-local.md)
+- [Environment configuration](docs/env-config.md) (every variable, defaults, secrets, go-live checklist)
+- [Admin Console UI plan](docs/plans/admin-web-ui-plan.md)
 - [CI](docs/setup-ci.md)
 - [Deployment](deploy/README.md)
 - [Identity API](docs/api/identity-api.md)
@@ -75,4 +77,5 @@ flowchart LR
 - [Transaction API](docs/api/transaction-api.md)
 - [Reputation API](docs/api/reputation-api.md)
 - [Payment API](docs/api/payment-api.md)
+- [Moderation API](docs/api/moderation-api.md) (reports, sanctions and appeals, disputes, User 360)
 - [Admin Console API](docs/api/admin-api.md) (sign-in with TOTP, staff and roles, audit log, statistics; setup in [docs/setup-local.md](docs/setup-local.md) section 11)

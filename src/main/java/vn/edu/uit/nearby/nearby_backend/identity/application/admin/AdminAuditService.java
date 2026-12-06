@@ -36,8 +36,11 @@ public class AdminAuditService implements AdminAudit {
 
 	static final String USER_TARGET = "USER";
 
-	private static final Set<String> SANCTIONS = Set.of(AuditAction.USER_SUSPENDED.name(),
-			AuditAction.USER_LOCKED.name());
+	/**
+	 * The audit actions that carry a sanction's reason: moderation's (plan D1) and
+	 * USER_LOCKED of rows written before identity's own sanction endpoints were retired.
+	 */
+	private static final Set<String> SANCTIONS = Set.of("USER_SUSPENDED", "USER_BANNED", "USER_LOCKED");
 
 	private final AuditLogStore auditLog;
 

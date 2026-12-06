@@ -24,8 +24,7 @@ This is the contract of the R1 Admin Console backend (SRS "Admin Console và n�
 
 | Not implemented | Why |
 |---|---|
-| W03 reports, W05 User 360, W06 sanctions/appeals, W07 disputes | Moderation module (parallel track); its endpoints will use the same permissions (`REPORTS_MANAGE`, `USER_360_VIEW`, `SANCTIONS_MANAGE`, `DISPUTES_DECIDE`, `DISPUTES_APPROVE_MONEY`) |
-| Reports count on W02 | Always 0 until Moderation implements `identity.StatisticsSource` (register AD-W1) |
+| W03 reports, W05 User 360, W06 sanctions/appeals, W07 disputes | Built in the moderation module (2026-12-06): [moderation-api.md](moderation-api.md). The reports count on W02 comes from it (AD-W1 closed) |
 | Stricter admin rate limits | NFR-30 "TBD tại Gate 4" (register AD-W2); only the login lockout applies |
 | W04, W09–W14 | R2 |
 | Base path `/api/admin/v1` of ADR-17 | Kept `/api/v1/admin` (plan D11) |
@@ -75,7 +74,8 @@ The admin access token is a JWT with `roles: ["ADMIN"]`, `adminRoles` (for examp
 | 11 | `POST /api/v1/admin/staff/{staffId}/reset-totp` | STAFF_MANAGE | 200 | FR-AD-01, W16 |
 | 12 | `GET /api/v1/admin/audit-log` | AUDIT_READ | 200 page | FR-AD-03, W15 |
 | 13 | `GET /api/v1/admin/statistics` | STATISTICS_READ | 200 | FR-AD-04, W02 |
-| — | `/api/v1/admin/users/**` | USER_360_VIEW (reads), SANCTIONS_MANAGE (lock/suspend/unlock) | see [identity-api.md](identity-api.md) §4 | W05, W06 |
+| — | `GET /api/v1/admin/users`, `/admin/users/{id}` | USER_360_VIEW | see [identity-api.md](identity-api.md) | W05 |
+| — | `/admin/reports/**`, `/admin/sanctions/**`, `/admin/appeals/**`, `/admin/disputes/**`, `/admin/users/{id}/360` | REPORTS_MANAGE, SANCTIONS_MANAGE, DISPUTES_DECIDE, DISPUTES_APPROVE_MONEY, USER_360_VIEW | see [moderation-api.md](moderation-api.md) | W03, W05, W06, W07 |
 | — | `/api/v1/admin/payments`, `/refunds/**`, `/payouts/**` | FINANCE_OPERATE | see [payment-api.md](payment-api.md) | W08 |
 
 ### Permission matrix (`tab:perm-admin`, R1 groups)

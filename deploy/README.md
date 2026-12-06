@@ -12,10 +12,14 @@ docker compose up -d
 
 Point two DNS records at the VM: `API_DOMAIN` (REST, WebSocket `/ws`, Grafana `/grafana/`) and `STORAGE_DOMAIN` (MinIO, used for presigned image URLs).
 
+## Application containers (ADR-12)
+
+One image runs as three containers: `app-1` and `app-2` (`APP_RUNTIME_ROLES=api,realtime`) take the REST and `/ws` traffic from Nginx, `worker` (`APP_RUNTIME_ROLES=worker`) runs the scheduled jobs and gets no traffic. ShedLock (table `shedlock`, Flyway V22) keeps one run per job and tick even with several workers (NFR-20). Only the worker creates the bootstrap admin. Logs: `docker compose logs -f app-1 app-2 worker`. Details and the manual test: [docs/setup-local.md, sections 12 and 13](../docs/setup-local.md#12-scheduled-jobs-on-several-instances-shedlock-nfr-20).
+
 ## RabbitMQ and push notifications
 
 - **RabbitMQ** carries chat messages between app instances (STOMP relay, ADR-13). It starts with the stack, is not published outside the compose network and keeps its data in the `rabbitmqdata` volume. Set `RABBITMQ_USER` and `RABBITMQ_PASSWORD` in `.env`. Check it after the first start: `docker compose exec rabbitmq rabbitmq-plugins list -e` shows `rabbitmq_stomp`, and the app log has `StompBrokerRelayMessageHandler : "System" session connected.` Manual setup and test steps: [docs/setup-local.md, section 9.1](../docs/setup-local.md#91-rabbitmq-the-chat-stomp-relay-fr-ch-02-nfr-20-adr-13).
-- **Firebase push**: copy the service account JSON to `deploy/secrets/fcm.json` (the folder is gitignored) and set `FCM_CREDENTIALS=/run/secrets/fcm.json` in `.env`, then `docker compose up -d app`. With `FCM_CREDENTIALS` empty the app still works and notifications stay in-app. Manual steps and checks: [section 9.2](../docs/setup-local.md#92-firebase-cloud-messaging-real-push-fr-nt-02).
+- **Firebase push**: copy the service account JSON to `deploy/secrets/fcm.json` (the folder is gitignored) and set `FCM_CREDENTIALS=/run/secrets/fcm.json` in `.env`, then `docker compose up -d app-1 app-2 worker`. With `FCM_CREDENTIALS` empty the app still works and notifications stay in-app. Manual steps and checks: [section 9.2](../docs/setup-local.md#92-firebase-cloud-messaging-real-push-fr-nt-02).
 
 Not run on a real server yet: this stack was only validated with `docker compose config`.
 
@@ -50,7 +54,7 @@ Nginx belongs to the **deployment of the whole system**, not to the backend code
 
 ## Monitoring
 
-Prometheus scrapes `app:8080/actuator/prometheus` on the internal network every 15 s and keeps 15 days. Rules in `prometheus/alerts.yml`: backend down, more than 5% 5xx, p95 latency over 1 s, heap over 90%, database pool waiting, and auth rate-limit spikes. They show in Prometheus and Grafana; add Alertmanager to send them by email or chat. Grafana is at `https://API_DOMAIN/grafana/` (`GRAFANA_ADMIN_USER` / `GRAFANA_ADMIN_PASSWORD`) with the *Nearby backend* dashboard provisioned from `grafana/dashboards/`.
+Prometheus scrapes `app-1`, `app-2` and `worker` (`:8080/actuator/prometheus`) on the internal network every 15 s and keeps 15 days. Rules in `prometheus/alerts.yml`: backend down, more than 5% 5xx, p95 latency over 1 s, heap over 90%, database pool waiting, and auth rate-limit spikes. They show in Prometheus and Grafana; add Alertmanager to send them by email or chat. Grafana is at `https://API_DOMAIN/grafana/` (`GRAFANA_ADMIN_USER` / `GRAFANA_ADMIN_PASSWORD`) with the *Nearby backend* dashboard provisioned from `grafana/dashboards/`.
 
 ## CI/CD
 

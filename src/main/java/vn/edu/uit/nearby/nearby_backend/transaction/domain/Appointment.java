@@ -284,6 +284,22 @@ public class Appointment {
 		return true;
 	}
 
+	/**
+	 * The NO_SHOW dispute about a contested report was decided or withdrawn (register
+	 * MD-W2). {@code tab:sm-appt} has no row leaving DISPUTED (moderation plan R27): when
+	 * the contest fails the no-show is confirmed as if nobody had contested; when it
+	 * succeeds the appointment stays DISPUTED and nobody is penalised.
+	 * @return whether the no-show is now confirmed
+	 */
+	public boolean settleContest(boolean noShowConfirmed, Instant now) {
+		if (status != AppointmentStatus.DISPUTED || !noShowConfirmed) {
+			return false;
+		}
+		status = AppointmentStatus.NO_SHOW_CONFIRMED;
+		touch(now);
+		return true;
+	}
+
 	private void requireCounterpartOfProposer(UUID userId) {
 		if (proposedBy.equals(userId)) {
 			throw new OperationNotAllowedException(ErrorCodes.ACCESS_DENIED, "The other party answers a proposal.");

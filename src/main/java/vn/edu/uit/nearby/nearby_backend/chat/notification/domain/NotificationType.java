@@ -21,8 +21,7 @@ import vn.edu.uit.nearby.nearby_backend.chat.notification.domain.DeepLink.Screen
 /**
  * The catalogue of in-app notifications (FR-NT-01): for each type its category, the
  * screen it opens and the Vietnamese title and body, with {@code {name}} placeholders. A
- * type marked with a register row is reserved: its producer module is not built yet and
- * nothing creates it until that module adds its listener.
+ * type is grouped under the register row of the module that produces it.
  */
 public enum NotificationType {
 
@@ -79,8 +78,11 @@ public enum NotificationType {
 	REVIEW_INVITE(TRADE, TRANSACTIONS, "Mời đánh giá", "Hãy đánh giá giao dịch \"{listing}\" với {partner}."),
 	REVIEW_PUBLISHED(TRADE, TRANSACTIONS, "Đánh giá đã được công bố", "{partner} đã đánh giá giao dịch \"{listing}\"."),
 
-	// NT-W4: Moderation (the target screen is fixed there)
+	// NT-W4: Moderation
 	REPORT_RESULT(SYSTEM, HOME, "Kết quả báo cáo", "Báo cáo của bạn đã được xử lý: {outcome}"),
+	// moderation plan R7: a WARNING changes no account status, so UserSanctioned is not
+	// sent
+	SANCTION_WARNING(SYSTEM, ACCOUNT, "Cảnh cáo từ Nearby", "Bạn nhận một cảnh cáo: {reason}"),
 	DISPUTE_UPDATE(SYSTEM, DISPUTES, "Cập nhật tranh chấp", "Tranh chấp về \"{listing}\" có cập nhật: {outcome}"),
 	APPEAL_RESULT(SYSTEM, ACCOUNT, "Kết quả kháng nghị", "Kháng nghị của bạn đã có kết quả: {outcome}");
 

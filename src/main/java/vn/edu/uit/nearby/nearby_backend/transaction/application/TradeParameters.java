@@ -30,6 +30,8 @@ public class TradeParameters {
 
 	private static final String REMINDER_MINUTES = "appointment.reminder_minutes";
 
+	private static final String DISPUTE_WINDOW_DAYS = "dispute.window_days";
+
 	private final AppParameters parameters;
 
 	TradeParameters(AppParameters parameters) {
@@ -39,7 +41,8 @@ public class TradeParameters {
 	public TradeTimings timings() {
 		return new TradeTimings(hours(OFFER_TTL_HOURS), Duration.ofDays(parameters.getInt(ACCEPTED_TTL_DAYS)),
 				hours(AUTO_CONFIRM_HOURS), hours(SALE_DENY_HOURS), hours(LATE_CANCEL_HOURS),
-				minutes(NOSHOW_GRACE_MINUTES), hours(NOSHOW_CONTEST_HOURS), minutes(REMINDER_MINUTES));
+				minutes(NOSHOW_GRACE_MINUTES), hours(NOSHOW_CONTEST_HOURS), minutes(REMINDER_MINUTES),
+				Duration.ofDays(parameters.getInt(DISPUTE_WINDOW_DAYS)));
 	}
 
 	private Duration hours(String key) {

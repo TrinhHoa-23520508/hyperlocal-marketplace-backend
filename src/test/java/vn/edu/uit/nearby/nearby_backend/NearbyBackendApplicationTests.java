@@ -48,6 +48,9 @@ class NearbyBackendApplicationTests {
 
 	// End of Admin block
 
+	/** V22: ShedLock (NFR-20, register X-W2); not in the data dictionary. */
+	private static final int PLATFORM_TABLES = 1;
+
 	@Autowired
 	JdbcTemplate jdbc;
 
@@ -61,7 +64,7 @@ class NearbyBackendApplicationTests {
 
 		assertThat(tableCount).isEqualTo(DATA_DESIGN_TABLES + OUTBOX_TABLES + EXTRA_TABLES
 				+ REPUTATION_DICTIONARY_TABLES + REPUTATION_EXTRA_TABLES + PAYMENT_TABLES + MODERATION_DICTIONARY_TABLES
-				+ MODERATION_EXTRA_TABLES + ADMIN_DICTIONARY_TABLES + ADMIN_EXTRA_TABLES);
+				+ MODERATION_EXTRA_TABLES + ADMIN_DICTIONARY_TABLES + ADMIN_EXTRA_TABLES + PLATFORM_TABLES);
 	}
 
 	@Test

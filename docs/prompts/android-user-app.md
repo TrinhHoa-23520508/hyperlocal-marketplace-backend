@@ -82,7 +82,7 @@ Deliver a working, tested app. UI copy is **Vietnamese** with full diacritics; c
 | A26 Đánh giá đối tác | Stars, tags of the star band, "Muốn giao dịch lại?", comment ≤ 500, opened from A22 "Đánh giá" or the REVIEW_INVITE notification | FR1, FR5 in `docs/api/reputation-api.md` |
 | A32 Sửa hồ sơ | Display name (30-day rule), default area, avatar upload | F7 |
 | A33 Cài đặt và quyền riêng tư | Change password, email and verification, consents, blocked users, delete account | F8–F11 |
-| A36 Thông báo xử phạt | Reason, end date, appeal placeholder | F12 |
+| A36 Thông báo xử phạt | Reason, end date and "Kháng nghị" with the `appealToken` of the 403 body (`GET /sanctions/{id}`, `POST /sanctions/{id}/appeal`) | F12, moderation-api FM3 |
 
 Deep links (declare them in the manifest and route them in Navigation):
 

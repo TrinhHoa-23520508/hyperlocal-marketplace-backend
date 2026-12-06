@@ -1,5 +1,7 @@
 package vn.edu.uit.nearby.nearby_backend.shared.constant;
 
+import java.time.Duration;
+
 public final class SecurityConstants {
 
 	public static final String BEARER_SCHEME = "Bearer";
@@ -27,6 +29,14 @@ public final class SecurityConstants {
 	public static final String ADMIN_WEB_CLIENT = "ADMIN_WEB";
 
 	// End of Admin block
+
+	// Moderation: appeal token of a SUSPENDED or BANNED account (plan D4)
+
+	public static final String APPEAL_SANCTION_CLAIM = "appealSanction";
+
+	public static final Duration APPEAL_TOKEN_TTL = Duration.ofMinutes(30);
+
+	// End of Moderation block
 
 	private SecurityConstants() {
 	}

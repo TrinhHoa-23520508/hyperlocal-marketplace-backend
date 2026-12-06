@@ -12,6 +12,8 @@ import lombok.extern.slf4j.Slf4j;
 
 import vn.edu.uit.nearby.nearby_backend.identity.application.IdentityParameters;
 import vn.edu.uit.nearby.nearby_backend.identity.infrastructure.AuditLogStore;
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
+import vn.edu.uit.nearby.nearby_backend.shared.config.SchedulerLockConfig;
 
 /**
  * Deletes audit rows older than {@code audit.retention_months} (12, FR-AD-03,
@@ -40,6 +42,8 @@ public class AuditRetentionJob {
 
 	@Transactional
 	@Scheduled(cron = DAILY_AT_0315, zone = "Asia/Ho_Chi_Minh")
+	@SchedulerLock(name = "identity.AuditRetentionJob.run",
+			lockAtMostFor = SchedulerLockConfig.LONG_JOB_LOCK_AT_MOST_FOR)
 	public void run() {
 		runAt(clock.instant());
 	}
