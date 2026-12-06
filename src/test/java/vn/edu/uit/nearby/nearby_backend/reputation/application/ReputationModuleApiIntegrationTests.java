@@ -186,7 +186,7 @@ class ReputationModuleApiIntegrationTests extends ReputationTestSupport {
 	void profileReputation() {
 		assertThat(profileReputations).hasSize(1);
 		ReputationSummary unknown = profileReputations.getFirst().reputationOf(UUID.randomUUID());
-		assertThat(unknown).isEqualTo(new ReputationSummary(new BigDecimal("50.0"), "NEW", 0, 0));
+		assertThat(unknown).isEqualTo(new ReputationSummary(new BigDecimal("50.0"), "NEW", 0, 0, null));
 
 		publishedReviewOfSeller(completedTransaction(buyer, seller), 5);
 		awaitScore(seller, "62.50");

@@ -20,7 +20,8 @@ This is the contract of the `reputation` module (SRS 3.7, FR-RP-01..09 and 11; U
 
 | Not implemented | Why |
 |---|---|
-| Response rate, median response, retrade rate (FR-RP-10) | C / R2; `responseRate` is left out (show "—"), register RP-W5 |
+| Response rate (FR-ID-12) | R1 since 2026-12-06: `responseRate` 0..1 on the owner's panel and `GET /users/me`, nightly 03:30; absent without data ("—") |
+| Median response, retrade rate (FR-RP-10) | C / R2, register RP-W5 |
 | GPS meeting factor 1.2 (FR-RP-12) | C / R2; `gps_confirmed` stays false, RP-W6 |
 | Reply to a review (FR-RP-13) | C / R2 |
 | Banned words → PENDING_MODERATION | R2, RP-W7 |
@@ -93,7 +94,7 @@ Tiers (FR-RP-08, appendix D order): NEW if fewer than 3 published reviews; else 
 
 ### FR2. Public profile reviews (UC-AC-11; A11)
 
-1. `GET /users/{userId}` (identity) now carries `reputation {score, tier, reviewCount, completedCount}`; `responseRate` is left out until R2. Show the score with its one decimal, the tier badge, "N đánh giá", "N giao dịch", and "—" for the response rate.
+1. `GET /users/{userId}` (identity) now carries `reputation {score, tier, reviewCount, completedCount}`; the public profile never has `responseRate` (FR-ID-13). Show the score with its one decimal, the tier badge, "N đánh giá", "N giao dịch".
 2. `GET /users/{userId}/reviews?limit=20` lists PUBLISHED reviews, newest first: `reviewer {id, displayName, avatarUrl}`, `reviewerRole`, `stars`, `positiveTags[]`, `comment`, `publishedAt`. Scroll with `cursor = nextCursor` while `hasMore`. A deleted reviewer is shown as "Người dùng đã xoá". Guests may call it.
 3. No public endpoint returns a negative tag (FR-RP-05 acceptance); the list never contains HIDDEN or PENDING reviews.
 
@@ -147,7 +148,7 @@ Public. `CursorPage<{id, reviewer {id, displayName, avatarUrl}, reviewerRole, st
 
 ### `GET /users/me/reputation`
 
-`{score, tier, reviewCount, completedCount, negativeFeedback[{code, label, count}]}`; `responseRate` is left out until R2 (fields without a value are omitted, as everywhere).
+`{score, tier, reviewCount, completedCount, negativeFeedback[{code, label, count}]}`; plus `responseRate` (0..1, e.g. `0.8333` → "83%") when the user received a first message in the last 30 days; otherwise it is omitted (show "—"), as fields without a value are everywhere.
 
 ## Domain events and module public API
 

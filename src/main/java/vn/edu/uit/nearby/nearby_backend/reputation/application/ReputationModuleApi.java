@@ -165,7 +165,8 @@ public class ReputationModuleApi implements ReviewModeration, ModerationPenaltie
 		BigDecimal score = copy.map(UserTradeStats::getCurrentScore).orElseGet(parameters::baselineScore);
 		String tier = copy.map(found -> found.getCurrentTier().name()).orElse("NEW");
 		return new ReputationSummary(score.setScale(DISPLAY_SCALE, RoundingMode.HALF_UP), tier,
-				reviews.countPublishedAbout(userId), transactions.completedCount(userId));
+				reviews.countPublishedAbout(userId), transactions.completedCount(userId),
+				copy.map(UserTradeStats::getResponseRate).orElse(null));
 	}
 
 	private void reverseAndRecompute(Penalty penalty, String reason, UUID eventId) {

@@ -6896,7 +6896,10 @@ components:
           description: Completed transactions as buyer or seller
         responseRate:
           type: number
-          description: "Always null in R1; the app shows \"—\" (FR-RP-10, R2)"
+          description: "Own profile only: first messages answered within 24 h over\
+            \ the last 30 days, 0..1, updated nightly at 03:30; absent without data\
+            \ (show \"—\") and on public profiles (FR-ID-12, FR-ID-13)"
+          example: 0.8333
     ProfileResponse:
       type: object
       properties:
@@ -11202,27 +11205,21 @@ components:
         \ (ACCOUNT_SUSPENDED / ACCOUNT_BANNED), nextAllowedAt (NAME_CHANGE_TOO_SOON),\
         \ blockers (ACCOUNT_DELETION_BLOCKED)."
       properties:
+        status:
+          type: integer
+          format: int32
+          example: 422
+        type:
+          type: string
+          example: https://nearby.uit.edu.vn/problems/otp-invalid
+        title:
+          type: string
+          example: Unprocessable Content
         violations:
           type: array
           description: Only for WEAK_PASSWORD
           items:
             type: object
-        title:
-          type: string
-          example: Unprocessable Content
-        type:
-          type: string
-          example: https://nearby.uit.edu.vn/problems/otp-invalid
-        status:
-          type: integer
-          format: int32
-          example: 422
-        code:
-          type: string
-          example: OTP_INVALID
-        detail:
-          type: string
-          example: The code is wrong. 4 attempts left.
         errors:
           type: array
           description: Only for VALIDATION_FAILED
@@ -11233,6 +11230,12 @@ components:
                 type: string
               message:
                 type: string
+        detail:
+          type: string
+          example: The code is wrong. 4 attempts left.
+        code:
+          type: string
+          example: OTP_INVALID
       required:
       - code
       - status
