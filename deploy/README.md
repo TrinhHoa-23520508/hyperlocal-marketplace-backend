@@ -19,6 +19,10 @@ Point two DNS records at the VM: `API_DOMAIN` (REST, WebSocket `/ws`, Grafana `/
 
 Not run on a real server yet: this stack was only validated with `docker compose config`.
 
+## Admin Console second factor
+
+Set `ADMIN_TOTP_AES_KEY` in `.env` (`openssl rand -base64 32`, a different key than any local one, also kept in the team's secret store) together with `ADMIN_EMAIL` / `ADMIN_PASSWORD` of the bootstrap SUPER_ADMIN. Without the key the API runs but the Admin Console sign-in answers `503 TOTP_UNAVAILABLE`. After the first start sign in once (enrol the authenticator, choose a new password) as in [docs/setup-local.md, section 11](../docs/setup-local.md#11-admin-console-second-factor-fr-ad-01-nfr-30), then remove `ADMIN_PASSWORD` from `.env`. Optional `ADMIN_ALLOWED_CIDRS` limits `/api/v1/admin/**` to the office addresses. Not run on a real server yet.
+
 ## TLS (Let's Encrypt)
 
 ```sh

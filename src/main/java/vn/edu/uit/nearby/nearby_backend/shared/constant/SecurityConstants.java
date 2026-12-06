@@ -16,6 +16,18 @@ public final class SecurityConstants {
 
 	public static final int REFRESH_TOKEN_BYTES = 32;
 
+	// Admin Console (FR-AD-01, NFR-30, plan moderation-admin A3)
+
+	public static final String ADMIN_ROLES_CLAIM = "adminRoles";
+
+	public static final String CLIENT_CLAIM = "client";
+
+	public static final String MFA_CLAIM = "mfa";
+
+	public static final String ADMIN_WEB_CLIENT = "ADMIN_WEB";
+
+	// End of Admin block
+
 	private SecurityConstants() {
 	}
 

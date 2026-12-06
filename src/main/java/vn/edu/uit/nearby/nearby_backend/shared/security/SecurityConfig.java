@@ -34,16 +34,20 @@ public class SecurityConfig {
 	private static final String[] PUBLIC_ENDPOINTS = { ApiPaths.AUTH_PATTERN, ApiPaths.TEST_PATTERN,
 			ApiPaths.WEBSOCKET_PATTERN, ApiPaths.ERROR, ApiPaths.ACTUATOR_HEALTH_PATTERN, ApiPaths.ACTUATOR_INFO,
 			ApiPaths.ACTUATOR_PROMETHEUS, ApiPaths.OPENAPI_DOCS_PATTERN, ApiPaths.OPENAPI_DOCS_YAML,
-			ApiPaths.SWAGGER_UI_PATTERN, ApiPaths.SWAGGER_UI_PAGE };
+			ApiPaths.SWAGGER_UI_PATTERN, ApiPaths.SWAGGER_UI_PAGE,
+			// gateway callbacks carry no JWT; the provider signature protects them
+			// (FR-PM-05, NFR-32)
+			ApiPaths.PAYMENT_WEBHOOKS_PATTERN };
 
-	private static final String[] ADMIN_ENDPOINTS = { ApiPaths.ADMIN_PATTERN, ApiPaths.ACTUATOR_PATTERN };
+	private static final String[] ADMIN_ENDPOINTS = { ApiPaths.ACTUATOR_PATTERN };
 
 	/**
 	 * Reads guests may make (FR-DC-01..08: actors "Khách, Người dùng"). A token, when
 	 * sent, still identifies the user.
 	 */
 	private static final String[] PUBLIC_READS = { ApiPaths.PUBLIC_PROFILE, ApiPaths.PUBLIC_USER_LISTINGS,
-			ApiPaths.CATEGORIES, ApiPaths.FEED, ApiPaths.SEARCH, ApiPaths.MAP_LISTINGS, ApiPaths.LISTING_DETAIL };
+			ApiPaths.CATEGORIES, ApiPaths.FEED, ApiPaths.SEARCH, ApiPaths.MAP_LISTINGS, ApiPaths.LISTING_DETAIL,
+			ApiPaths.PUBLIC_USER_REVIEWS };
 
 	/**
 	 * Signed-in reads under {@code /listings} whose paths would otherwise match the
@@ -54,7 +58,8 @@ public class SecurityConfig {
 
 	@Bean
 	SecurityFilterChain securityFilterChain(HttpSecurity http, JwtAuthenticationConverter jwtAuthenticationConverter,
-			@Qualifier("handlerExceptionResolver") HandlerExceptionResolver exceptionResolver) throws Exception {
+			@Qualifier("handlerExceptionResolver") HandlerExceptionResolver exceptionResolver,
+			AdminNetworkProperties adminNetwork) throws Exception {
 		AuthenticationEntryPoint entryPoint = (request, response, ex) -> exceptionResolver.resolveException(request,
 				response, null, ex);
 		AccessDeniedHandler accessDeniedHandler = (request, response, ex) -> exceptionResolver.resolveException(request,
@@ -65,7 +70,17 @@ public class SecurityConfig {
 			.httpBasic(AbstractHttpConfigurer::disable)
 			.logout(AbstractHttpConfigurer::disable)
 			.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-			.authorizeHttpRequests(auth -> auth.requestMatchers(PUBLIC_ENDPOINTS)
+			.authorizeHttpRequests(auth -> auth
+				// Admin: sign-in steps need only an allowed network, the rest an
+				// admin-web
+				// session with TOTP (NFR-30, FR-AD-01); permissions per handler
+				// (FR-AD-02)
+				.requestMatchers(ApiPaths.ADMIN_AUTH_PATTERN)
+				.access(AdminSessionAuthorizationManager.networkOnly(adminNetwork.allowedCidrs()))
+				.requestMatchers(ApiPaths.ADMIN_PATTERN)
+				.access(AdminSessionAuthorizationManager.adminSession(adminNetwork.allowedCidrs()))
+				// End of Admin block
+				.requestMatchers(PUBLIC_ENDPOINTS)
 				.permitAll()
 				.requestMatchers(ApiPaths.CURRENT_USER_PATTERN)
 				.authenticated()

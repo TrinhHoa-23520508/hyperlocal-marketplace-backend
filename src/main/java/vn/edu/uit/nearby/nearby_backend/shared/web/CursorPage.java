@@ -43,7 +43,7 @@ public record CursorPage<T>(List<T> items, @Nullable String nextCursor, boolean 
 		private static final String SEPARATOR = "|";
 
 		public String encode() {
-			String raw = createdAt.toEpochMilli() + SEPARATOR + id;
+			String raw = CursorInstant.format(createdAt) + SEPARATOR + id;
 			return Base64.getUrlEncoder().withoutPadding().encodeToString(raw.getBytes(StandardCharsets.UTF_8));
 		}
 
@@ -54,7 +54,7 @@ public record CursorPage<T>(List<T> items, @Nullable String nextCursor, boolean 
 			try {
 				String raw = new String(Base64.getUrlDecoder().decode(token), StandardCharsets.UTF_8);
 				int separatorIndex = raw.indexOf(SEPARATOR);
-				Instant createdAt = Instant.ofEpochMilli(Long.parseLong(raw.substring(0, separatorIndex)));
+				Instant createdAt = CursorInstant.parse(raw.substring(0, separatorIndex));
 				return Optional.of(new Cursor(createdAt, UUID.fromString(raw.substring(separatorIndex + 1))));
 			}
 			catch (IllegalArgumentException | IndexOutOfBoundsException ex) {
