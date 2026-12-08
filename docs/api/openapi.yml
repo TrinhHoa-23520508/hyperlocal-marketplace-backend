@@ -6334,6 +6334,28 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+  /api/v1/admin/staff/assignees:
+    get:
+      tags:
+      - "Admin: staff"
+      summary: "Active staff who can take a report or a dispute (MODERATOR, SUPER_ADMIN):\
+        \ id and name, by name"
+      operationId: adminListAssignees
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/StaffAssignee"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
   /api/v1/admin/reports:
     get:
       tags:
@@ -9370,9 +9392,13 @@ components:
         targetUserId:
           type: string
           format: uuid
+        targetUserName:
+          type: string
         reporterId:
           type: string
           format: uuid
+        reporterName:
+          type: string
         reasonCode:
           type: string
         reasonLabel:
@@ -9662,9 +9688,13 @@ components:
         raisedBy:
           type: string
           format: uuid
+        raisedByName:
+          type: string
         againstUserId:
           type: string
           format: uuid
+        againstUserName:
+          type: string
         reasonCode:
           type: string
         description:
@@ -11008,6 +11038,14 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/StatisticsBucket"
+    StaffAssignee:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        displayName:
+          type: string
     CursorPageSanctionView:
       type: object
       properties:
@@ -11205,13 +11243,6 @@ components:
         \ (ACCOUNT_SUSPENDED / ACCOUNT_BANNED), nextAllowedAt (NAME_CHANGE_TOO_SOON),\
         \ blockers (ACCOUNT_DELETION_BLOCKED)."
       properties:
-        status:
-          type: integer
-          format: int32
-          example: 422
-        type:
-          type: string
-          example: https://nearby.uit.edu.vn/problems/otp-invalid
         title:
           type: string
           example: Unprocessable Content
@@ -11226,9 +11257,9 @@ components:
           items:
             type: object
             properties:
-              field:
-                type: string
               message:
+                type: string
+              field:
                 type: string
         detail:
           type: string
@@ -11236,6 +11267,13 @@ components:
         code:
           type: string
           example: OTP_INVALID
+        status:
+          type: integer
+          format: int32
+          example: 422
+        type:
+          type: string
+          example: https://nearby.uit.edu.vn/problems/otp-invalid
       required:
       - code
       - status

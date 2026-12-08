@@ -41,6 +41,11 @@ public final class AdminPermissions {
 	 */
 	public static final String DISPUTES_READ = DISPUTES_DECIDE + " or " + DISPUTES_APPROVE_MONEY;
 
+	/**
+	 * UI-G2: whoever reassigns a report (W03) or a dispute (W07) reads the assignees.
+	 */
+	public static final String ASSIGNEES_READ = REPORTS_MANAGE + " or " + DISPUTES_DECIDE;
+
 	private AdminPermissions() {
 	}
 
@@ -52,6 +57,7 @@ public final class AdminPermissions {
 		Set<String> expressions = new HashSet<>();
 		Arrays.stream(AdminPermission.values()).map(AdminPermissions::expressionFor).forEach(expressions::add);
 		expressions.add(DISPUTES_READ);
+		expressions.add(ASSIGNEES_READ);
 		return Set.copyOf(expressions);
 	}
 

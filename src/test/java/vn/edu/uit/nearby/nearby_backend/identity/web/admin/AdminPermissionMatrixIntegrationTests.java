@@ -48,7 +48,8 @@ class AdminPermissionMatrixIntegrationTests {
 			"W06 sanctions, SANCTIONS, true, false, false, true",
 			"W07 disputes (read), DISPUTES, true, true, false, true",
 			"W07 money approval, APPROVE, false, true, false, true", "W08 finance, PAYMENTS, false, true, false, true",
-			"W15 audit log, AUDIT, false, false, false, true", "W16 staff, STAFF, false, false, false, true" })
+			"W15 audit log, AUDIT, false, false, false, true", "W16 staff, STAFF, false, false, false, true",
+			"UI-G2 reassign assignees, ASSIGNEES, true, false, false, true" })
 	void matrix(String screen, Endpoint endpoint, boolean moderator, boolean finance, boolean support,
 			boolean superAdmin) throws Exception {
 		assertAllowed(endpoint, AdminRole.MODERATOR, moderator);
@@ -92,7 +93,7 @@ class AdminPermissionMatrixIntegrationTests {
 
 	enum Endpoint {
 
-		STATISTICS, USERS, REPORTS, SANCTIONS, DISPUTES, APPROVE, PAYMENTS, AUDIT, STAFF;
+		STATISTICS, USERS, REPORTS, SANCTIONS, DISPUTES, APPROVE, PAYMENTS, AUDIT, STAFF, ASSIGNEES;
 
 		MockHttpServletRequestBuilder request() {
 			return switch (this) {
@@ -108,6 +109,7 @@ class AdminPermissionMatrixIntegrationTests {
 				case PAYMENTS -> get("/api/v1/admin/payments");
 				case AUDIT -> get("/api/v1/admin/audit-log");
 				case STAFF -> get("/api/v1/admin/staff");
+				case ASSIGNEES -> get("/api/v1/admin/staff/assignees");
 			};
 		}
 

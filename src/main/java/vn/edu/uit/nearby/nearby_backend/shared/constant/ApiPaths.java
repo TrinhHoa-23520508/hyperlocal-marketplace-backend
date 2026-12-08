@@ -168,6 +168,8 @@ public final class ApiPaths {
 
 	public static final String ADMIN_STAFF = ADMIN_BASE + "/staff";
 
+	public static final String ADMIN_STAFF_ASSIGNEES = ADMIN_STAFF + "/assignees";
+
 	public static final String ADMIN_AUDIT_LOG = ADMIN_BASE + "/audit-log";
 
 	public static final String ADMIN_STATISTICS = ADMIN_BASE + "/statistics";

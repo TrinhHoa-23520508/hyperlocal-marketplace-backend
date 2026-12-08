@@ -24,6 +24,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationEventPublisher;
 
 import vn.edu.uit.nearby.nearby_backend.identity.AdminAudit;
+import vn.edu.uit.nearby.nearby_backend.identity.UserSummaries;
 import vn.edu.uit.nearby.nearby_backend.moderation.TradeTranscripts;
 import vn.edu.uit.nearby.nearby_backend.moderation.application.DisputeService.Decision;
 import vn.edu.uit.nearby.nearby_backend.moderation.domain.dispute.Dispute;
@@ -89,8 +90,8 @@ class DisputeMoneyTests {
 	void setUp() {
 		service = new DisputeService(disputes, evidence, mock(EvidenceImageService.class), transactions, holds,
 				payments, refunds, mock(ReviewModeration.class), penalties, mock(SanctionService.class),
-				mock(TradeTranscripts.class), mock(ModerationParameters.class), mock(AdminAudit.class),
-				mock(ApplicationEventPublisher.class), Clock.fixed(NOW, ZoneOffset.UTC));
+				mock(TradeTranscripts.class), mock(UserSummaries.class), mock(ModerationParameters.class),
+				mock(AdminAudit.class), mock(ApplicationEventPublisher.class), Clock.fixed(NOW, ZoneOffset.UTC));
 		dispute = Dispute.open(new NewDispute(DisputeType.PAYMENT,
 				Subject.transaction(transactionId, UUID.randomUUID()), buyer, seller, "NOT_AS_DESCRIBED", "Hàng lỗi"),
 				DisputeWindow.whileTransactionOpen(), NOW);

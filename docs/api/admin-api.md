@@ -6,6 +6,7 @@ This is the contract of the R1 Admin Console backend (SRS "Admin Console và n�
 
 | Date | Change | What the client must do |
 |---|---|---|
+| 2026-12-07 | Additive: `GET /api/v1/admin/staff/assignees` (MODERATOR or SUPER_ADMIN) lists the active staff a report or dispute can be reassigned to, `[{id, displayName}]` sorted by name (UI-G2) | W03 / W07 reassign dialog: pick from this list |
 | 2026-12-02 | Every `/api/v1/admin/**` endpoint outside `/api/v1/admin/auth/**` needs an **admin-web session**: a token from `POST /admin/auth/login` (claims `client = ADMIN_WEB`, `mfa = true`). An ADMIN token from `POST /auth/login` issued before this change gets `403 ADMIN_SESSION_REQUIRED`; tokens from `POST /auth/login` issued now carry only role `USER` and get `403 ACCESS_DENIED` (plan D16) | Sign in on W01 through `/admin/auth/login` with the TOTP code |
 | 2026-12-02 | Permissions per screen group (`tab:perm-admin`): `/admin/payments`, `/admin/refunds/**`, `/admin/payouts/**` need FINANCE or SUPER_ADMIN (register PM-W2); `GET /admin/users`, `GET /admin/users/{id}` need MODERATOR or SUPER_ADMIN; `POST /admin/users/{id}/lock|suspend|unlock` need MODERATOR or SUPER_ADMIN. Every existing ADMIN account became SUPER_ADMIN (V21) | Show the menu from the `adminRoles` claim; hide what the roles do not allow; a `403 ACCESS_DENIED` means "no permission" |
 | 2026-12-02 | Existing ADMIN accounts must enrol TOTP and choose a new password at their next sign-in (V21 sets `password_change_required`) | Follow flow FA-W01 |
@@ -72,6 +73,7 @@ The admin access token is a JWT with `roles: ["ADMIN"]`, `adminRoles` (for examp
 | 9 | `PUT /api/v1/admin/staff/{staffId}/roles` | STAFF_MANAGE | 200 | FR-AD-02, W16 |
 | 10 | `POST /api/v1/admin/staff/{staffId}/disable` | STAFF_MANAGE | 200 | FR-AD-02, W16 |
 | 11 | `POST /api/v1/admin/staff/{staffId}/reset-totp` | STAFF_MANAGE | 200 | FR-AD-01, W16 |
+| 11a | `GET /api/v1/admin/staff/assignees` | REPORTS_MANAGE or DISPUTES_DECIDE | 200 `[{id, displayName}]`: active MODERATOR / SUPER_ADMIN only, by name | UC-AD-02 A3, W03, W07 (UI-G2) |
 | 12 | `GET /api/v1/admin/audit-log` | AUDIT_READ | 200 page | FR-AD-03, W15 |
 | 13 | `GET /api/v1/admin/statistics` | STATISTICS_READ | 200 | FR-AD-04, W02 |
 | — | `GET /api/v1/admin/users`, `/admin/users/{id}` | USER_360_VIEW | see [identity-api.md](identity-api.md) | W05 |

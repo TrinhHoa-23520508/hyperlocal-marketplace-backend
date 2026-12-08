@@ -2,6 +2,7 @@ package vn.edu.uit.nearby.nearby_backend.identity.application.admin;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -28,6 +29,7 @@ import vn.edu.uit.nearby.nearby_backend.identity.infrastructure.UserRoleStore;
 import vn.edu.uit.nearby.nearby_backend.shared.constant.ErrorCodes;
 import vn.edu.uit.nearby.nearby_backend.shared.error.ConflictException;
 import vn.edu.uit.nearby.nearby_backend.shared.error.ResourceNotFoundException;
+import vn.edu.uit.nearby.nearby_backend.shared.security.AdminPermission;
 import vn.edu.uit.nearby.nearby_backend.shared.security.AdminRole;
 
 /**
@@ -82,6 +84,38 @@ public class StaffAccountService {
 		List<User> staff = users.findByRoleOrderByCreatedAtAsc(UserRole.ADMIN);
 		Map<UUID, Set<AdminRole>> roles = userRoles.rolesOf(staff.stream().map(User::getId).toList());
 		return staff.stream().map(user -> StaffView.of(user, roles.getOrDefault(user.getId(), Set.of()))).toList();
+	}
+
+	/**
+	 * UI-G2 (UC-AD-02 A3, UC-AD-06 step 2): the active staff a report or dispute can be
+	 * assigned to, that is whose roles grant both {@code REPORTS_MANAGE} and
+	 * {@code DISPUTES_DECIDE} (MODERATOR, SUPER_ADMIN), by name. Id and name only, so a
+	 * moderator learns nothing else about other staff.
+	 */
+	@Transactional(readOnly = true)
+	public List<StaffAssignee> assignees() {
+		List<User> staff = users.findByRoleOrderByCreatedAtAsc(UserRole.ADMIN)
+			.stream()
+			.filter(user -> user.getStatus() == AccountStatus.ACTIVE)
+			.toList();
+		Map<UUID, Set<AdminRole>> roles = userRoles.rolesOf(staff.stream().map(User::getId).toList());
+		return staff.stream()
+			.filter(user -> canBeAssigned(roles.getOrDefault(user.getId(), Set.of())))
+			.map(user -> new StaffAssignee(user.getId(), user.getDisplayName()))
+			.sorted(Comparator.comparing(StaffAssignee::displayName, String.CASE_INSENSITIVE_ORDER)
+				.thenComparing(StaffAssignee::id))
+			.toList();
+	}
+
+	private static boolean canBeAssigned(Set<AdminRole> roles) {
+		Set<AdminPermission> granted = AdminRole.permissionsOf(roles);
+		return granted.contains(AdminPermission.REPORTS_MANAGE) && granted.contains(AdminPermission.DISPUTES_DECIDE);
+	}
+
+	/**
+	 * One entry of the reassign dialog (UI-G2).
+	 */
+	public record StaffAssignee(UUID id, String displayName) {
 	}
 
 	/**

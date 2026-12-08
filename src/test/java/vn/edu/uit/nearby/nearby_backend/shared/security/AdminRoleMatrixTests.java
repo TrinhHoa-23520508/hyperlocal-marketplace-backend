@@ -69,7 +69,8 @@ class AdminRoleMatrixTests {
 	}
 
 	@Test
-	@DisplayName("AdminPermissions has one constant per permission, plus only the named W07 read combination")
+	@DisplayName("AdminPermissions has one constant per permission, plus only the named W07 read and UI-G2 assignee "
+			+ "combinations")
 	void noStrayConstants() {
 		List<String> constants = Arrays.stream(AdminPermissions.class.getFields())
 			.filter(field -> Modifier.isStatic(field.getModifiers()))
@@ -77,10 +78,13 @@ class AdminRoleMatrixTests {
 			.toList();
 		List<String> expected = new ArrayList<>(Arrays.stream(AdminPermission.values()).map(Enum::name).toList());
 		expected.add("DISPUTES_READ");
+		expected.add("ASSIGNEES_READ");
 
 		assertThat(constants).containsExactlyInAnyOrderElementsOf(expected);
 		assertThat(AdminPermissions.DISPUTES_READ)
 			.isEqualTo(AdminPermissions.DISPUTES_DECIDE + " or " + AdminPermissions.DISPUTES_APPROVE_MONEY);
+		assertThat(AdminPermissions.ASSIGNEES_READ)
+			.isEqualTo(AdminPermissions.REPORTS_MANAGE + " or " + AdminPermissions.DISPUTES_DECIDE);
 	}
 
 }
