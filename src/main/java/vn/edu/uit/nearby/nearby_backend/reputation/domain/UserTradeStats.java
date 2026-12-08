@@ -22,7 +22,8 @@ import lombok.NoArgsConstructor;
 /**
  * The per-user copy of the current score, tier and counters ({@code user_trade_stats}).
  * The row is also the lock that serialises the recomputations of one user (reading S13).
- * The R2 columns (response rate, median response, retrade rate) stay null (RP-W5).
+ * {@code response_rate} is written only by {@code ResponseRateJob} (UC-SY-17) and mapped
+ * read-only here; median response and retrade rate stay null (R2, RP-W5).
  */
 @Getter
 @Entity
@@ -58,6 +59,9 @@ public class UserTradeStats {
 
 	@Column(name = "late_cancel_count", nullable = false)
 	private int lateCancelCount;
+
+	@Column(name = "response_rate", insertable = false, updatable = false)
+	private @Nullable BigDecimal responseRate;
 
 	@Column(name = "computed_at")
 	private @Nullable Instant computedAt;

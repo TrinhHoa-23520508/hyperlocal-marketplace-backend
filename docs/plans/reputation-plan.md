@@ -113,6 +113,7 @@ Sources (SOT = `docs-local/SRS_Hyperlocal_Marketplace_LaTeX/`; re-read the exact
 - **S18** Fields without a value are left out of JSON (project convention), so `responseRate` is absent rather than `null`; the app shows "—".
 - **S19** `GET /users/{id}/reviews` for an unknown user answers an empty page; the profile endpoint itself answers 404.
 - **S20** On A26 the partner's review (about the caller) shows only its positive tags, because the reviewee sees negative feedback only aggregated (FR-RP-05); the caller's own review shows every tag.
+- **S22** *(2026-12-06, register RP-W5 partly closed)* FR-ID-12 (Must, R1) lists "tỉ lệ phản hồi" on the trust panel while its formula is FR-RP-10 (Could, R2). R1 builds the response rate only: the first non-system message of a conversation, sent by one member, counts for the other member; it is answered when that member sends a non-system message within 24 h (inclusive). The 30 days end 24 h before the run, so every counted message had its full 24 h. Computed by `ResponseRateJob` at 03:30 (UC-SY-17 time) from chat through the `reputation.ResponseRates` SPI; no message in the window → null ("—"). Shown on `GET /users/me` and the A31 panel only, because FR-ID-13 (public profile) does not list it. Median response, retrade rate and trade statistics stay R2.
 - **S21** A26 `daysLeft` counts a started day (14 right after completion, 0 once closed); `closesAt` is the exact last instant.
 
 ## Module design (no cycles)
@@ -138,7 +139,7 @@ Sources (SOT = `docs-local/SRS_Hyperlocal_Marketplace_LaTeX/`; re-read the exact
 | RP-W2 | FR-MD-03 / FR-RP-07: −5 per upheld report, exactly once; reversal by a dispute | Moderation | P has no report part | `ReviewModeration.applyReportPenalty`, `reversePenalty` | Moderation |
 | RP-W3 | FR-MD-07 / BR-13: an open dispute freezes a late-cancel or no-show penalty; upheld → reversed (`disputes.reputation_reversed`); rejected NO_SHOW dispute → penalty | Moderation | Late cancel applied after 7 days always; contested no-show never penalised | `holdPenalty`, `releasePenalty`, `reversePenalty`, `applyNoShowPenalty` | Moderation |
 | RP-W4 | FR-MD-01 report target REVIEW (snapshot for W03) | Moderation | Not reportable | `ReviewModeration.find` | Moderation |
-| RP-W5 | FR-ID-12 response rate, FR-RP-10 stats | R2 (Chat data, UC-SY-17) | `responseRate: null` ("—") | `user_trade_stats` R2 columns | R2 |
+| RP-W5 | FR-RP-10 median response, retrade rate (response rate closed 2026-12-06, S22) | R2 (Chat data, UC-SY-17) | null ("—") | `user_trade_stats` R2 columns | R2 |
 | RP-W6 | FR-RP-12 GPS factor 1.2 | R2 (Transaction) | `gps_confirmed` false | `reviews.gps_confirmed`, param `reputation.c_gps_confirmed` | R2 |
 | RP-W7 | R2 banned words → PENDING_MODERATION (A5) | Moderation R2 | Always PENDING | Status in CHECK, `ReviewSubmitted` | R2 |
 

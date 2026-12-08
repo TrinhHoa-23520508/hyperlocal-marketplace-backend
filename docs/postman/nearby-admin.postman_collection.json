@@ -478,6 +478,47 @@
           ]
         },
         {
+          "name": "1a Reassign list (UI-G2; MODERATOR or SUPER_ADMIN)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/staff/assignees",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "staff",
+                "assignees"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 id and name only', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const list = pm.response.json();",
+                  "  pm.expect(list).to.be.an('array').that.is.not.empty;",
+                  "  pm.expect(list[0]).to.have.all.keys('id', 'displayName');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "2 Create a moderator",
           "request": {
             "method": "POST",

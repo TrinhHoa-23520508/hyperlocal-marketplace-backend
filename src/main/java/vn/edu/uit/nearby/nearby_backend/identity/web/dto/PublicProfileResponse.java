@@ -21,7 +21,7 @@ public record PublicProfileResponse(UUID id, String displayName, @Nullable Strin
 	public static PublicProfileResponse from(PublicProfile profile) {
 		return new PublicProfileResponse(profile.id(), profile.displayName(), profile.avatarUrl(),
 				profile.phoneVerified(), profile.joinedAt(), profile.deleted(), profile.localityName(),
-				ProfileReputationResponse.from(profile.reputation()));
+				ProfileReputationResponse.publicOf(profile.reputation()));
 	}
 
 }

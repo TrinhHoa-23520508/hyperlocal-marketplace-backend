@@ -128,7 +128,7 @@ class ProfileServiceImplTests {
 		givenUserExists();
 		assertThat(profileService.getProfile(user.getId()).reputation()).isEqualTo(ProfileReputation.BASELINE);
 		assertThat(ProfileReputation.BASELINE.score()).isEqualByComparingTo("50.0");
-		ReputationSummary trusted = new ReputationSummary(new BigDecimal("75.0"), "TRUSTED", 3, 4);
+		ReputationSummary trusted = new ReputationSummary(new BigDecimal("75.0"), "TRUSTED", 3, 4, null);
 		profileService = new ProfileServiceImpl(users, storage, IdentityParametersFixture.seeded(), events,
 				Clock.fixed(NOW, ZoneOffset.UTC), List.of(), List.of(userId -> trusted));
 

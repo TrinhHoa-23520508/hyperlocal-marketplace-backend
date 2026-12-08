@@ -138,7 +138,8 @@ public class ReviewQueries {
 			.map(count -> new NegativeTagCount(count.getCode(), count.getLabel(), count.getCount()))
 			.toList();
 		return new ReputationPanelView(score.setScale(DISPLAY_SCALE, RoundingMode.HALF_UP), tier,
-				reviews.countPublishedAbout(userId), transactions.completedCount(userId), null, negatives);
+				reviews.countPublishedAbout(userId), transactions.completedCount(userId),
+				copy.map(UserTradeStats::getResponseRate).orElse(null), negatives);
 	}
 
 	private String listingTitle(UUID listingId) {
@@ -247,7 +248,7 @@ public class ReviewQueries {
 	 * A31 trust panel.
 	 *
 	 * @param score R with one decimal
-	 * @param responseRate always null in R1 ("—", register RP-W5)
+	 * @param responseRate 0..1 from the nightly UC-SY-17 run; null without data ("—")
 	 * @param negativeFeedback how often each negative tag was given in PUBLISHED reviews
 	 */
 	public record ReputationPanelView(BigDecimal score, String tier, long reviewCount, long completedCount,

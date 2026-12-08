@@ -3,6 +3,7 @@ package vn.edu.uit.nearby.nearby_backend.moderation.application;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -18,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import vn.edu.uit.nearby.nearby_backend.identity.AdminAudit;
 import vn.edu.uit.nearby.nearby_backend.identity.AuditRecord;
+import vn.edu.uit.nearby.nearby_backend.identity.UserSummaries;
 import vn.edu.uit.nearby.nearby_backend.moderation.DisputeOpened;
 import vn.edu.uit.nearby.nearby_backend.moderation.DisputeResolved;
 import vn.edu.uit.nearby.nearby_backend.moderation.DisputeWithdrawn;
@@ -115,6 +117,8 @@ public class DisputeService {
 
 	private final TradeTranscripts transcripts;
 
+	private final UserSummaries users;
+
 	private final ModerationParameters parameters;
 
 	private final AdminAudit audit;
@@ -126,7 +130,7 @@ public class DisputeService {
 	DisputeService(DisputeRepository disputes, DisputeEvidenceStore evidenceItems, EvidenceImageService evidenceImages,
 			TransactionLookup transactions, TransactionHold holds, PaymentLookup payments, RefundRequests refunds,
 			ReviewModeration reviews, ModerationPenalties penalties, SanctionService sanctions,
-			TradeTranscripts transcripts, ModerationParameters parameters, AdminAudit audit,
+			TradeTranscripts transcripts, UserSummaries users, ModerationParameters parameters, AdminAudit audit,
 			ApplicationEventPublisher events, Clock clock) {
 		this.disputes = disputes;
 		this.evidenceItems = evidenceItems;
@@ -139,6 +143,7 @@ public class DisputeService {
 		this.penalties = penalties;
 		this.sanctions = sanctions;
 		this.transcripts = transcripts;
+		this.users = users;
 		this.parameters = parameters;
 		this.audit = audit;
 		this.events = events;
@@ -193,12 +198,13 @@ public class DisputeService {
 	 * What W07 shows a moderator or Finance.
 	 */
 	public record AdminDisputeView(UUID id, DisputeType type, UUID transactionId, @Nullable UUID reviewId,
-			@Nullable UUID appointmentId, @Nullable UUID paymentId, UUID raisedBy, UUID againstUserId,
-			String reasonCode, String description, DisputeStatus status, @Nullable UUID assignedTo,
-			@Nullable ProposalView proposal, List<DisputeAction> resolutionActions, @Nullable String resolutionNote,
-			@Nullable UUID resolvedBy, @Nullable UUID approvedBy, boolean reputationReversed, Instant createdAt,
-			@Nullable Instant resolvedAt, @Nullable Instant withdrawnAt, long version,
-			@Nullable TransactionSnapshot transaction, @Nullable PaymentSummary payment, List<EvidenceView> evidence) {
+			@Nullable UUID appointmentId, @Nullable UUID paymentId, UUID raisedBy, @Nullable String raisedByName,
+			UUID againstUserId, @Nullable String againstUserName, String reasonCode, String description,
+			DisputeStatus status, @Nullable UUID assignedTo, @Nullable ProposalView proposal,
+			List<DisputeAction> resolutionActions, @Nullable String resolutionNote, @Nullable UUID resolvedBy,
+			@Nullable UUID approvedBy, boolean reputationReversed, Instant createdAt, @Nullable Instant resolvedAt,
+			@Nullable Instant withdrawnAt, long version, @Nullable TransactionSnapshot transaction,
+			@Nullable PaymentSummary payment, List<EvidenceView> evidence) {
 
 	}
 
@@ -322,8 +328,9 @@ public class DisputeService {
 		List<Dispute> fetched = disputes.findQueuePage(filter.status(), filter.type(),
 				Boolean.TRUE.equals(filter.awaitingApproval()), afterRank, after.at(), after.id(),
 				PageRequest.ofSize(limit + 1));
+		Map<UUID, String> names = namesOf(fetched);
 		return CursorPage.of(fetched, limit, dispute -> new Cursor(dispute.getCreatedAt(), dispute.getId()))
-			.map(dispute -> adminViewOf(dispute, false));
+			.map(dispute -> adminViewOf(dispute, false, names));
 	}
 
 	@Transactional(readOnly = true)
@@ -664,6 +671,24 @@ public class DisputeService {
 	}
 
 	private AdminDisputeView adminViewOf(Dispute dispute, boolean withDetail) {
+		return adminViewOf(dispute, withDetail, namesOf(List.of(dispute)));
+	}
+
+	/**
+	 * UI-G3: the two parties' names in one batch for a W07 page.
+	 */
+	private Map<UUID, String> namesOf(List<Dispute> page) {
+		Set<UUID> ids = new HashSet<>();
+		page.forEach(dispute -> {
+			ids.add(dispute.getRaisedBy());
+			ids.add(dispute.getAgainstUserId());
+		});
+		Map<UUID, String> names = new HashMap<>();
+		users.summariesOf(ids).forEach((id, summary) -> names.put(id, summary.displayName()));
+		return names;
+	}
+
+	private AdminDisputeView adminViewOf(Dispute dispute, boolean withDetail, Map<UUID, String> names) {
 		ProposalView proposal = dispute.proposal()
 			.map(found -> new ProposalView(found.outcome(), listOf(found.actions()), found.note(), found.proposedBy(),
 					found.proposedAt()))
@@ -672,10 +697,11 @@ public class DisputeService {
 				? evidenceItems.ofDispute(dispute.getId()).stream().map(this::evidenceViewOf).toList() : List.of();
 		return new AdminDisputeView(dispute.getId(), dispute.getType(), dispute.getTransactionId(),
 				dispute.getReviewId(), dispute.getAppointmentId(), dispute.getPaymentId(), dispute.getRaisedBy(),
-				dispute.getAgainstUserId(), dispute.getReasonCode(), dispute.getDescription(), dispute.getStatus(),
-				dispute.getAssignedTo(), proposal, listOf(dispute.resolutionActions()), dispute.getResolutionNote(),
-				dispute.getResolvedBy(), dispute.getApprovedBy(), dispute.isReputationReversed(),
-				dispute.getCreatedAt(), dispute.getResolvedAt(), dispute.getWithdrawnAt(), dispute.getVersion(),
+				names.get(dispute.getRaisedBy()), dispute.getAgainstUserId(), names.get(dispute.getAgainstUserId()),
+				dispute.getReasonCode(), dispute.getDescription(), dispute.getStatus(), dispute.getAssignedTo(),
+				proposal, listOf(dispute.resolutionActions()), dispute.getResolutionNote(), dispute.getResolvedBy(),
+				dispute.getApprovedBy(), dispute.isReputationReversed(), dispute.getCreatedAt(),
+				dispute.getResolvedAt(), dispute.getWithdrawnAt(), dispute.getVersion(),
 				withDetail ? transactions.find(dispute.getTransactionId()).orElse(null) : null,
 				withDetail ? payments.latestForTransaction(dispute.getTransactionId()).orElse(null) : null, evidence);
 	}

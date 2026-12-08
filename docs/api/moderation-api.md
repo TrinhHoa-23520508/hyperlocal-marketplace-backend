@@ -6,6 +6,8 @@ This is the contract of the R1 `moderation` module (SRS "Kiểm duyệt và tran
 
 | Date | Change | What the client must do |
 |---|---|---|
+| 2026-12-07 | Additive: W03 rows (`QueueItem`) carry `targetUserName` and `reporterName`; W07 views (`AdminDisputeView`) carry `raisedByName` and `againstUserName` (UI-G3). Each is absent for an unknown account and "Người dùng đã xoá" for a deleted one | Show the names instead of shortened ids; open W05 by id as before |
+| 2026-12-07 | Additive: a moderator's admin-web token may upload evidence photos through `/api/v1/evidence-images/*` and attach them with `POST /admin/disputes/{id}/evidence` (UI-G4, now covered by a test) | W07 "Thêm bằng chứng" uses the same two-step upload as A35 |
 | 2026-12-06 | `POST /api/v1/admin/users/{id}/lock`, `/suspend` and `/unlock` are **removed** (plan D1). Sanctions are `POST /api/v1/admin/sanctions` and `POST /api/v1/admin/sanctions/{id}/lift`; every sanction has an id, a reason, an appeal window and a history | W06 uses the endpoints of flow FW6 |
 | 2026-12-06 | `POST /api/v1/appointments/{id}/contest-no-show` is **removed** (plan D5). The absent party contests with `POST /api/v1/disputes` `{type: "NO_SHOW", appointmentId}` | A22 "Tôi không vắng mặt" opens A35 with type NO_SHOW |
 | 2026-12-06 | `403 ACCOUNT_SUSPENDED` / `ACCOUNT_BANNED` of `POST /auth/login` now carry `sanctionId`, `appealDeadline` and, while the window is open, `appealToken` + `appealTokenExpiresAt` (plan D4) | Open A36 with the appeal token instead of a dead end |
@@ -215,12 +217,12 @@ Effects of the actions: REFUND on an ACCEPTED trade cancels it (Payment refunds 
 | Name | Fields |
 |---|---|
 | `MyReportView` | `id, targetType, targetId, reasonCode, status, createdAt, handledAt` |
-| `QueueItem` (W03 row) | `id, targetType, targetId, targetUserId, reporterId, reasonCode, reasonLabel, description, status, assignedTo, createdAt, version` |
+| `QueueItem` (W03 row) | `id, targetType, targetId, targetUserId, targetUserName, reporterId, reporterName, reasonCode, reasonLabel, description, status, assignedTo, createdAt, version` |
 | `ReportDetail` | `report, targetSnapshot, evidenceUrls[], handledBy, actionTaken, resolutionNote, handledAt, penaltyApplied, otherReportsOnTarget[], targetUserSanctions[], targetUserReputation` |
 | `SanctionView` | `id, userId, type, durationDays, reason, reportId, issuedBy, status, startsAt, endsAt, liftedAt, liftReason, appealDeadline, appealStatus` |
 | `AppealView` / `AppealDetail` | `id, sanctionId, userId, statement, status, reviewedBy, decisionNote, createdAt, decidedAt, version` / `{appeal, sanction}` |
 | `PartyDisputeView` | `id, type, transactionId, reviewId, appointmentId, raisedBy, againstUserId, reasonCode, description, status, resolutionActions[], resolutionNote, createdAt, resolvedAt, withdrawnAt, myEvidence[]` |
-| `AdminDisputeView` | the above plus `paymentId, assignedTo, proposal{outcome, actions, note, proposedBy, proposedAt}, resolvedBy, approvedBy, reputationReversed, version, transaction, payment, evidence[]` |
+| `AdminDisputeView` | the above plus `raisedByName, againstUserName, paymentId, assignedTo, proposal{outcome, actions, note, proposedBy, proposedAt}, resolvedBy, approvedBy, reputationReversed, version, transaction, payment, evidence[]` |
 | `UploadTicket` / `EvidenceImageView` | `imageId, uploadUrl, uploadMethod (PUT), contentType, expiresAt, maxSizeBytes` / `imageId, status, rejectReason, url` |
 
 ## Audit actions written by this module

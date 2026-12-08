@@ -17,9 +17,17 @@ public record ProfileReputationResponse(
 		@Schema(description = "NEW | CAUTION | STANDARD | TRUSTED | HIGHLY_TRUSTED (FR-RP-08)") String tier,
 		@Schema(description = "Published reviews about the user") long reviewCount,
 		@Schema(description = "Completed transactions as buyer or seller") long completedCount,
-		@Schema(description = "Always null in R1; the app shows \"—\" (FR-RP-10, R2)") @Nullable BigDecimal responseRate) {
+		@Schema(description = "Own profile only: first messages answered within 24 h over the last 30 days, 0..1, updated nightly at 03:30; absent without data (show \"—\") and on public profiles (FR-ID-12, FR-ID-13)",
+				example = "0.8333") @Nullable BigDecimal responseRate) {
 
+	/** The owner's view (A31, FR-ID-12) with the response rate. */
 	public static ProfileReputationResponse from(ReputationSummary summary) {
+		return new ProfileReputationResponse(summary.score(), summary.tier(), summary.reviewCount(),
+				summary.completedCount(), summary.responseRate());
+	}
+
+	/** The public view (A11, FR-ID-13), which does not list the response rate. */
+	public static ProfileReputationResponse publicOf(ReputationSummary summary) {
 		return new ProfileReputationResponse(summary.score(), summary.tier(), summary.reviewCount(),
 				summary.completedCount(), null);
 	}

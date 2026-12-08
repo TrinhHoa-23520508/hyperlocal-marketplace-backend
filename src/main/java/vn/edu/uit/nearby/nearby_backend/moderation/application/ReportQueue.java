@@ -2,7 +2,10 @@ package vn.edu.uit.nearby.nearby_backend.moderation.application;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -20,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
 import vn.edu.uit.nearby.nearby_backend.identity.AdminAudit;
 import vn.edu.uit.nearby.nearby_backend.identity.AuditRecord;
+import vn.edu.uit.nearby.nearby_backend.identity.UserSummaries;
 import vn.edu.uit.nearby.nearby_backend.listing.ListingModeration;
 import vn.edu.uit.nearby.nearby_backend.moderation.ReportDismissed;
 import vn.edu.uit.nearby.nearby_backend.moderation.ReportUpheld;
@@ -77,6 +81,8 @@ public class ReportQueue {
 
 	private final ReputationLookup reputations;
 
+	private final UserSummaries users;
+
 	private final EvidenceImageService evidence;
 
 	private final AdminAudit audit;
@@ -88,7 +94,7 @@ public class ReportQueue {
 	private final Clock clock;
 
 	ReportQueue(ReportRepository reports, ReportReasonStore reasons, SanctionService sanctions,
-			ListingModeration listings, ReviewModeration reviews, ReputationLookup reputations,
+			ListingModeration listings, ReviewModeration reviews, ReputationLookup reputations, UserSummaries users,
 			EvidenceImageService evidence, AdminAudit audit, JsonMapper jsonMapper, ApplicationEventPublisher events,
 			Clock clock) {
 		this.reports = reports;
@@ -97,6 +103,7 @@ public class ReportQueue {
 		this.listings = listings;
 		this.reviews = reviews;
 		this.reputations = reputations;
+		this.users = users;
 		this.evidence = evidence;
 		this.audit = audit;
 		this.jsonMapper = jsonMapper;
@@ -119,11 +126,13 @@ public class ReportQueue {
 	}
 
 	/**
-	 * A row of W03. Moderators see the reporter; the target never does (plan R3).
+	 * A row of W03. Moderators see the reporter; the target never does (plan R3). The
+	 * names come from one batch per page (UI-G3); null for an unknown account.
 	 */
-	public record QueueItem(UUID id, ReportTargetType targetType, String targetId, UUID targetUserId, UUID reporterId,
-			String reasonCode, String reasonLabel, @Nullable String description, ReportStatus status,
-			@Nullable UUID assignedTo, Instant createdAt, long version) {
+	public record QueueItem(UUID id, ReportTargetType targetType, String targetId, UUID targetUserId,
+			@Nullable String targetUserName, UUID reporterId, @Nullable String reporterName, String reasonCode,
+			String reasonLabel, @Nullable String description, ReportStatus status, @Nullable UUID assignedTo,
+			Instant createdAt, long version) {
 
 	}
 
@@ -168,8 +177,9 @@ public class ReportQueue {
 		List<Report> fetched = reports.findQueuePage(filter.status(), filter.targetType(), filter.reasonId(),
 				filter.assignedTo(), after.at(), after.id(), PageRequest.ofSize(limit + 1));
 		Map<Short, ReportReason> catalogue = catalogue();
+		Map<UUID, String> names = namesOf(fetched);
 		return CursorPage.of(fetched, limit, report -> new Cursor(report.getCreatedAt(), report.getId()))
-			.map(report -> itemOf(report, catalogue));
+			.map(report -> itemOf(report, catalogue, names));
 	}
 
 	@Transactional(readOnly = true)
@@ -260,7 +270,8 @@ public class ReportQueue {
 		}
 		reports.saveAllAndFlush(locked);
 		Map<Short, ReportReason> catalogue = catalogue();
-		return locked.stream().map(report -> itemOf(report, catalogue)).toList();
+		Map<UUID, String> names = namesOf(locked);
+		return locked.stream().map(report -> itemOf(report, catalogue, names)).toList();
 	}
 
 	/**
@@ -358,15 +369,18 @@ public class ReportQueue {
 
 	private ReportDetail detailOf(Report report) {
 		Map<Short, ReportReason> catalogue = catalogue();
-		List<QueueItem> others = reports
+		List<Report> otherReports = reports
 			.findByTargetTypeAndTargetIdOrderByCreatedAtDesc(report.getTargetType(), report.getTargetId(),
 					PageRequest.ofSize(OTHER_REPORTS_SHOWN + 1))
 			.stream()
 			.filter(other -> !other.getId().equals(report.getId()))
 			.limit(OTHER_REPORTS_SHOWN)
-			.map(other -> itemOf(other, catalogue))
 			.toList();
-		return new ReportDetail(itemOf(report, catalogue), snapshotOf(report),
+		List<Report> shown = new ArrayList<>(otherReports);
+		shown.add(report);
+		Map<UUID, String> names = namesOf(shown);
+		List<QueueItem> others = otherReports.stream().map(other -> itemOf(other, catalogue, names)).toList();
+		return new ReportDetail(itemOf(report, catalogue, names), snapshotOf(report),
 				report.evidence().keys().stream().map(evidence::linkOf).toList(), report.getHandledBy(),
 				report.getActionTaken(), report.getResolutionNote(), report.getHandledAt(), report.isPenaltyApplied(),
 				others, sanctions.mine(report.getTargetUserId()), reputations.current(report.getTargetUserId()));
@@ -383,12 +397,23 @@ public class ReportQueue {
 		return catalogue;
 	}
 
-	private static QueueItem itemOf(Report report, Map<Short, ReportReason> catalogue) {
+	private Map<UUID, String> namesOf(Collection<Report> page) {
+		Set<UUID> ids = new HashSet<>();
+		page.forEach(report -> {
+			ids.add(report.getTargetUserId());
+			ids.add(report.getReporterId());
+		});
+		Map<UUID, String> names = new HashMap<>();
+		users.summariesOf(ids).forEach((id, summary) -> names.put(id, summary.displayName()));
+		return names;
+	}
+
+	private static QueueItem itemOf(Report report, Map<Short, ReportReason> catalogue, Map<UUID, String> names) {
 		ReportReason reason = catalogue.get(report.getReasonId());
 		return new QueueItem(report.getId(), report.getTargetType(), report.getTargetId(), report.getTargetUserId(),
-				report.getReporterId(), reason == null ? "OTHER" : reason.code(), reason == null ? "" : reason.label(),
-				report.getDescription(), report.getStatus(), report.getAssignedTo(), report.getCreatedAt(),
-				report.getVersion());
+				names.get(report.getTargetUserId()), report.getReporterId(), names.get(report.getReporterId()),
+				reason == null ? "OTHER" : reason.code(), reason == null ? "" : reason.label(), report.getDescription(),
+				report.getStatus(), report.getAssignedTo(), report.getCreatedAt(), report.getVersion());
 	}
 
 	private static ResourceNotFoundException notFound() {

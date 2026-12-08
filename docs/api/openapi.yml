@@ -6334,6 +6334,28 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+  /api/v1/admin/staff/assignees:
+    get:
+      tags:
+      - "Admin: staff"
+      summary: "Active staff who can take a report or a dispute (MODERATOR, SUPER_ADMIN):\
+        \ id and name, by name"
+      operationId: adminListAssignees
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/StaffAssignee"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
   /api/v1/admin/reports:
     get:
       tags:
@@ -6896,7 +6918,10 @@ components:
           description: Completed transactions as buyer or seller
         responseRate:
           type: number
-          description: "Always null in R1; the app shows \"—\" (FR-RP-10, R2)"
+          description: "Own profile only: first messages answered within 24 h over\
+            \ the last 30 days, 0..1, updated nightly at 03:30; absent without data\
+            \ (show \"—\") and on public profiles (FR-ID-12, FR-ID-13)"
+          example: 0.8333
     ProfileResponse:
       type: object
       properties:
@@ -9367,9 +9392,13 @@ components:
         targetUserId:
           type: string
           format: uuid
+        targetUserName:
+          type: string
         reporterId:
           type: string
           format: uuid
+        reporterName:
+          type: string
         reasonCode:
           type: string
         reasonLabel:
@@ -9659,9 +9688,13 @@ components:
         raisedBy:
           type: string
           format: uuid
+        raisedByName:
+          type: string
         againstUserId:
           type: string
           format: uuid
+        againstUserName:
+          type: string
         reasonCode:
           type: string
         description:
@@ -11005,6 +11038,14 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/StatisticsBucket"
+    StaffAssignee:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        displayName:
+          type: string
     CursorPageSanctionView:
       type: object
       properties:
@@ -11202,37 +11243,37 @@ components:
         \ (ACCOUNT_SUSPENDED / ACCOUNT_BANNED), nextAllowedAt (NAME_CHANGE_TOO_SOON),\
         \ blockers (ACCOUNT_DELETION_BLOCKED)."
       properties:
+        title:
+          type: string
+          example: Unprocessable Content
         violations:
           type: array
           description: Only for WEAK_PASSWORD
           items:
             type: object
-        title:
-          type: string
-          example: Unprocessable Content
-        type:
-          type: string
-          example: https://nearby.uit.edu.vn/problems/otp-invalid
-        status:
-          type: integer
-          format: int32
-          example: 422
-        code:
-          type: string
-          example: OTP_INVALID
-        detail:
-          type: string
-          example: The code is wrong. 4 attempts left.
         errors:
           type: array
           description: Only for VALIDATION_FAILED
           items:
             type: object
             properties:
-              field:
-                type: string
               message:
                 type: string
+              field:
+                type: string
+        detail:
+          type: string
+          example: The code is wrong. 4 attempts left.
+        code:
+          type: string
+          example: OTP_INVALID
+        status:
+          type: integer
+          format: int32
+          example: 422
+        type:
+          type: string
+          example: https://nearby.uit.edu.vn/problems/otp-invalid
       required:
       - code
       - status

@@ -13,6 +13,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Base64;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -294,6 +295,34 @@ class AdminConsoleApiIntegrationTests {
 			postJson("/api/v1/admin/auth/refresh",
 					"{\"refreshToken\":\"%s\"}".formatted(read(session, "$.refreshToken")))
 				.andExpect(status().isUnauthorized());
+		}
+
+		@Test
+		@DisplayName("UI-G2 (UC-AD-02 A3): a moderator lists active MODERATOR and SUPER_ADMIN staff by id and name only")
+		void assignees() throws Exception {
+			User superAdmin = admin(AdminRole.SUPER_ADMIN);
+			User moderator = admin(AdminRole.MODERATOR);
+			User finance = admin(AdminRole.FINANCE);
+			User support = admin(AdminRole.SUPPORT);
+			User disabledModerator = admin(AdminRole.MODERATOR);
+			mvc.perform(json(post("/api/v1/admin/staff/{id}/disable", disabledModerator.getId()),
+					AdminTokens.bearer(tokens, superAdmin.getId(), AdminRole.SUPER_ADMIN), "{\"reason\":\"left\"}"))
+				.andExpect(status().isOk());
+
+			MvcResult listed = mvc
+				.perform(get("/api/v1/admin/staff/assignees").header(HttpHeaders.AUTHORIZATION,
+						AdminTokens.bearer(tokens, moderator.getId(), AdminRole.MODERATOR)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$[0].id").isNotEmpty())
+				.andExpect(jsonPath("$[0].displayName").isNotEmpty())
+				.andExpect(jsonPath("$[0].email").doesNotExist())
+				.andExpect(jsonPath("$[0].roles").doesNotExist())
+				.andReturn();
+
+			List<String> ids = JsonPath.read(listed.getResponse().getContentAsString(), "$[*].id");
+			assertThat(ids).contains(superAdmin.getId().toString(), moderator.getId().toString())
+				.doesNotContain(finance.getId().toString(), support.getId().toString(),
+						disabledModerator.getId().toString());
 		}
 
 		@Test

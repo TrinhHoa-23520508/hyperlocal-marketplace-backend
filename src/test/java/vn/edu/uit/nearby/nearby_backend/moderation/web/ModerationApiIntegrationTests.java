@@ -27,10 +27,12 @@ import com.jayway.jsonpath.JsonPath;
 import vn.edu.uit.nearby.nearby_backend.moderation.application.ModerationTestSupport;
 import vn.edu.uit.nearby.nearby_backend.shared.constant.Roles;
 import vn.edu.uit.nearby.nearby_backend.shared.constant.SecurityConstants;
+import vn.edu.uit.nearby.nearby_backend.shared.constant.StorageKeyPrefixes;
 import vn.edu.uit.nearby.nearby_backend.shared.security.AdminRole;
 import vn.edu.uit.nearby.nearby_backend.shared.security.TokenService;
 import vn.edu.uit.nearby.nearby_backend.support.AdminTokens;
 import vn.edu.uit.nearby.nearby_backend.support.IntegrationTest;
+import vn.edu.uit.nearby.nearby_backend.support.TestImages;
 
 /**
  * The moderation HTTP contract (plan §7, M4): status codes, RFC 9457 bodies with the SRS
@@ -202,6 +204,21 @@ class ModerationApiIntegrationTests extends ModerationTestSupport {
 
 			assertThat(listingStatus(listingId)).isEqualTo("REMOVED");
 			assertThat(auditRows("REPORT_UPHELD", reportId)).isOne();
+		}
+
+		@Test
+		@DisplayName("UI-G3: W03 rows carry the reporter's and the target user's names")
+		void rowsCarryNames() throws Exception {
+			String reportId = createReport(user(), listing(user()));
+			UUID moderatorId = UUID.randomUUID();
+			String bearer = staff(moderatorId, AdminRole.MODERATOR);
+			send(post("/api/v1/admin/reports/{id}/claim", reportId), bearer, "{\"version\":0}")
+				.andExpect(status().isOk());
+
+			read("/api/v1/admin/reports?assignedTo=" + moderatorId, bearer).andExpect(status().isOk())
+				.andExpect(jsonPath("$.items[0].id").value(reportId))
+				.andExpect(jsonPath("$.items[0].reporterName").value("Người dùng"))
+				.andExpect(jsonPath("$.items[0].targetUserName").value("Người dùng"));
 		}
 
 		@Test
@@ -420,6 +437,36 @@ class ModerationApiIntegrationTests extends ModerationTestSupport {
 				.andExpect(jsonPath("$.status").value("RESOLVED_UPHELD"));
 
 			assertThat(transactionStatus(transactionId)).isEqualTo("CANCELLED");
+		}
+
+		@Test
+		@DisplayName("UI-G4 (UC-AD-06 step 3, D9): a moderator uploads a photo with the admin-web token and attaches "
+				+ "it; W07 shows it with the parties' names (UI-G3)")
+		void staffEvidencePhoto() throws Exception {
+			UUID buyer = user();
+			String disputeId = openPaymentDispute(buyer, transaction(buyer, user(), "ACCEPTED"));
+			UUID moderatorId = admin();
+			String bearer = staff(moderatorId, AdminRole.MODERATOR);
+			send(post("/api/v1/admin/disputes/{id}/claim", disputeId), bearer, "{\"version\":0}")
+				.andExpect(status().isOk());
+
+			MvcResult ticket = send(post("/api/v1/evidence-images/upload-url"), bearer, """
+					{"contentType":"image/jpeg","sizeBytes":2000}""").andExpect(status().isOk()).andReturn();
+			String imageId = field(ticket, "$.imageId");
+			String url = field(ticket, "$.uploadUrl");
+			storage.simulateUpload(url.substring(url.indexOf(StorageKeyPrefixes.EVIDENCE_INCOMING), url.indexOf('?')),
+					"image/jpeg", TestImages.jpeg(64, 48));
+			send(post("/api/v1/evidence-images/{id}/complete", imageId), bearer, "{}").andExpect(status().isOk());
+			send(post("/api/v1/admin/disputes/{id}/evidence", disputeId), bearer, """
+					{"text":"Ảnh đối chiếu của kiểm duyệt viên","imageIds":["%s"]}""".formatted(imageId))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.evidence[?(@.submittedBy == '%s' && @.url)]".formatted(moderatorId)).exists());
+
+			read("/api/v1/admin/disputes/{id}", bearer, disputeId).andExpect(status().isOk())
+				.andExpect(jsonPath("$.raisedByName").value("Người dùng"))
+				.andExpect(jsonPath("$.againstUserName").value("Người dùng"));
+			read("/api/v1/admin/disputes?status=IN_REVIEW", bearer).andExpect(status().isOk())
+				.andExpect(jsonPath("$.items[?(@.id == '%s')].raisedByName".formatted(disputeId)).value("Người dùng"));
 		}
 
 		@Test
