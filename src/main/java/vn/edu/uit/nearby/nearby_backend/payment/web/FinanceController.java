@@ -28,6 +28,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import vn.edu.uit.nearby.nearby_backend.payment.FinanceOperations.FinancePayment;
 import vn.edu.uit.nearby.nearby_backend.payment.FinanceOperations.FinanceRefund;
 import vn.edu.uit.nearby.nearby_backend.payment.FinanceOperations.PayoutBatch;
+import vn.edu.uit.nearby.nearby_backend.payment.FinanceOperations.PayoutBatchSummary;
 import vn.edu.uit.nearby.nearby_backend.payment.application.FinanceService;
 import vn.edu.uit.nearby.nearby_backend.payment.web.PaymentRequests.MarkPayoutFailedRequest;
 import vn.edu.uit.nearby.nearby_backend.shared.constant.ApiPaths;
@@ -99,6 +100,16 @@ public class FinanceController {
 	public ResponseEntity<PayoutBatch> createBatch(@RequestHeader(HeaderNames.IDEMPOTENCY_KEY) UUID idempotencyKey) {
 		PayoutBatch batch = finance.createPayoutBatch(CurrentUser.requireId());
 		return ResponseEntity.created(URI.create(ApiPaths.ADMIN_PAYOUT_BATCHES + "/" + batch.batchRef())).body(batch);
+	}
+
+	@Operation(operationId = "adminListPayoutBatches",
+			summary = "Payout batches, newest first, with counts by status (W08, BG-3)")
+	@GetMapping("/payouts/batches")
+	@ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
+	@ApiResponse(responseCode = "400", description = "INVALID_CURSOR")
+	public CursorPage<PayoutBatchSummary> batches(@RequestParam(required = false) @Nullable String cursor,
+			@RequestParam(required = false) @Nullable Integer limit) {
+		return finance.payoutBatches(cursor, limit);
 	}
 
 	@Operation(operationId = "adminGetPayoutBatch", summary = "One payout batch with its masked lines")

@@ -319,6 +319,75 @@ class PaymentApiIntegrationTests extends PaymentTestSupport {
 		}
 
 		@Test
+		@DisplayName("BG-1, BG-3: payment rows carry buyer and seller names; batches are listed newest first with "
+				+ "counts by status and a keyset cursor; a bad cursor is 400 INVALID_CURSOR")
+		void namesAndBatchList() throws Exception {
+			UUID namedBuyer = registeredUser().getId();
+			UUID namedSeller = registeredUser().getId();
+			payoutAccount(namedSeller, Duration.ZERO);
+			UUID transaction = acceptedTransaction(namedBuyer, namedSeller, PRICE);
+			chooseMethod(transaction, "SAFE_PAYMENT");
+			String paymentId = read(
+					send(namedBuyer, post("/api/v1/transactions/{id}/payments/safe", transaction), null, null))
+				.get("paymentId")
+				.asString();
+			String order = gatewayOrderId(UUID.fromString(paymentId));
+			sandboxPost(sandboxBody(order, "TXN-N-" + order, 510_000, "PAID"));
+			setTransaction(transaction, "COMPLETED", false);
+			releases.releaseForTransaction(transaction);
+			UUID admin = UUID.randomUUID();
+			String row = "$.items[?(@.paymentId == '" + paymentId + "')]";
+
+			mvc.perform(asAdmin(admin, get("/api/v1/admin/payments")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath(row + ".buyerName").value("Người bán"))
+				.andExpect(jsonPath(row + ".sellerName").value("Người bán"))
+				.andExpect(jsonPath(row + ".buyerId").value(namedBuyer.toString()));
+			String older = read(mvc
+				.perform(asAdmin(admin, post("/api/v1/admin/payouts/batches")).header(HeaderNames.IDEMPOTENCY_KEY,
+						UUID.randomUUID().toString()))
+				.andExpect(status().isCreated())).get("batchRef").asString();
+			payoutAccount(seller, Duration.ZERO);
+			UUID second = acceptedTransaction(buyer, seller, PRICE);
+			chooseMethod(second, "SAFE_PAYMENT");
+			String secondPayment = read(
+					send(buyer, post("/api/v1/transactions/{id}/payments/safe", second), null, null))
+				.get("paymentId")
+				.asString();
+			String secondOrder = gatewayOrderId(UUID.fromString(secondPayment));
+			sandboxPost(sandboxBody(secondOrder, "TXN-N-" + secondOrder, 510_000, "PAID"));
+			setTransaction(second, "COMPLETED", false);
+			releases.releaseForTransaction(second);
+			String newer = read(mvc
+				.perform(asAdmin(admin, post("/api/v1/admin/payouts/batches")).header(HeaderNames.IDEMPOTENCY_KEY,
+						UUID.randomUUID().toString()))
+				.andExpect(status().isCreated())).get("batchRef").asString();
+			mvc.perform(asAdmin(admin, post("/api/v1/admin/payouts/batches/{ref}/mark-paid", older))
+				.header(HeaderNames.IDEMPOTENCY_KEY, UUID.randomUUID().toString())).andExpect(status().isOk());
+
+			JsonNode first = read(mvc.perform(asAdmin(admin, get("/api/v1/admin/payouts/batches").param("limit", "1")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.items", hasSize(1)))
+				.andExpect(jsonPath("$.items[0].batchRef").value(newer))
+				.andExpect(jsonPath("$.items[0].createdAt").exists())
+				.andExpect(jsonPath("$.items[0].payoutCount").value(1))
+				.andExpect(jsonPath("$.items[0].processingCount").value(1))
+				.andExpect(jsonPath("$.items[0].paidCount").value(0))
+				.andExpect(jsonPath("$.hasMore").value(true)));
+			mvc.perform(asAdmin(admin,
+					get("/api/v1/admin/payouts/batches").param("limit", "1")
+						.param("cursor", first.get("nextCursor").asString())))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.items[0].batchRef").value(older))
+				.andExpect(jsonPath("$.items[0].paidCount").value(1))
+				.andExpect(jsonPath("$.items[0].processingCount").value(0))
+				.andExpect(jsonPath("$.items[0].failedCount").value(0));
+			mvc.perform(asAdmin(admin, get("/api/v1/admin/payouts/batches").param("cursor", "not-a-cursor")))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("INVALID_CURSOR"));
+		}
+
+		@Test
 		@DisplayName("FR-AD-02, PM-W2: MODERATOR and SUPPORT get 403; an ADMIN token without admin-web session gets 403 ADMIN_SESSION_REQUIRED")
 		void otherRolesAreRefused() throws Exception {
 			UUID staff = UUID.randomUUID();

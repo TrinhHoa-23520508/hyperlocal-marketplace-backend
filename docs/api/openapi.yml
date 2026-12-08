@@ -4104,7 +4104,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/CursorPageSanctionView"
+                $ref: "#/components/schemas/CursorPageAdminSanctionView"
         "400":
           description: INVALID_CURSOR
           content:
@@ -4537,6 +4537,42 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
   /api/v1/admin/payouts/batches:
+    get:
+      tags:
+      - Admin finance
+      summary: "Payout batches, newest first, with counts by status (W08, BG-3)"
+      operationId: adminListPayoutBatches
+      parameters:
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CursorPagePayoutBatchSummary"
+        "400":
+          description: INVALID_CURSOR
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: "UNAUTHENTICATED: missing or expired token"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
     post:
       tags:
       - Admin finance
@@ -8669,6 +8705,8 @@ components:
         userId:
           type: string
           format: uuid
+        userName:
+          type: string
         statement:
           type: string
         status:
@@ -10155,6 +10193,11 @@ components:
         transactionId:
           type: string
           format: uuid
+        buyerId:
+          type: string
+          format: uuid
+        buyerName:
+          type: string
         amount:
           type: integer
           format: int64
@@ -11640,13 +11683,65 @@ components:
           format: uuid
         displayName:
           type: string
-    CursorPageSanctionView:
+    AdminSanctionView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        userName:
+          type: string
+        type:
+          type: string
+          enum:
+          - WARNING
+          - SUSPENSION
+          - PERMANENT_BAN
+        durationDays:
+          type: integer
+          format: int32
+        reason:
+          type: string
+        reportId:
+          type: string
+          format: uuid
+        issuedBy:
+          type: string
+          format: uuid
+        issuedByName:
+          type: string
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - EXPIRED
+          - LIFTED
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        liftedAt:
+          type: string
+          format: date-time
+        liftReason:
+          type: string
+        appealDeadline:
+          type: string
+          format: date-time
+        appealStatus:
+          type: string
+    CursorPageAdminSanctionView:
       type: object
       properties:
         items:
           type: array
           items:
-            $ref: "#/components/schemas/SanctionView"
+            $ref: "#/components/schemas/AdminSanctionView"
         nextCursor:
           type: string
         hasMore:
@@ -11673,6 +11768,40 @@ components:
           type: string
         hasMore:
           type: boolean
+    CursorPagePayoutBatchSummary:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PayoutBatchSummary"
+        nextCursor:
+          type: string
+        hasMore:
+          type: boolean
+    PayoutBatchSummary:
+      type: object
+      properties:
+        batchRef:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        payoutCount:
+          type: integer
+          format: int32
+        totalAmount:
+          type: integer
+          format: int64
+        processingCount:
+          type: integer
+          format: int32
+        paidCount:
+          type: integer
+          format: int32
+        failedCount:
+          type: integer
+          format: int32
     CursorPageFinancePayment:
       type: object
       properties:
@@ -11696,9 +11825,13 @@ components:
         buyerId:
           type: string
           format: uuid
+        buyerName:
+          type: string
         sellerId:
           type: string
           format: uuid
+        sellerName:
+          type: string
         method:
           type: string
         status:
@@ -11760,6 +11893,8 @@ components:
         actorId:
           type: string
           format: uuid
+        actorName:
+          type: string
         actorRoles:
           type: string
         action:
@@ -11837,6 +11972,13 @@ components:
         \ (ACCOUNT_SUSPENDED / ACCOUNT_BANNED), nextAllowedAt (NAME_CHANGE_TOO_SOON),\
         \ blockers (ACCOUNT_DELETION_BLOCKED)."
       properties:
+        code:
+          type: string
+          example: OTP_INVALID
+        status:
+          type: integer
+          format: int32
+          example: 422
         type:
           type: string
           example: https://nearby.uit.edu.vn/problems/otp-invalid
@@ -11854,20 +11996,13 @@ components:
           items:
             type: object
             properties:
-              field:
-                type: string
               message:
+                type: string
+              field:
                 type: string
         detail:
           type: string
           example: The code is wrong. 4 attempts left.
-        code:
-          type: string
-          example: OTP_INVALID
-        status:
-          type: integer
-          format: int32
-          example: 422
       required:
       - code
       - status

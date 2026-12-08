@@ -6,6 +6,7 @@ This is the contract of the R1 `moderation` module (SRS "Kiểm duyệt và tran
 
 | Date | Change | What the client must do |
 |---|---|---|
+| 2026-12-09 | Additive (BG-1): `GET /admin/sanctions` rows are `AdminSanctionView`, the `SanctionView` fields plus `userName` and `issuedByName`; `AppealView` carries `userName` (the appellant). Absent for an unknown account, "Người dùng đã xoá" for a deleted one. The user's own `SanctionView` is unchanged and never names the moderator | W06 shows the names instead of shortened ids |
 | 2026-12-07 | Additive: W03 rows (`QueueItem`) carry `targetUserName` and `reporterName`; W07 views (`AdminDisputeView`) carry `raisedByName` and `againstUserName` (UI-G3). Each is absent for an unknown account and "Người dùng đã xoá" for a deleted one | Show the names instead of shortened ids; open W05 by id as before |
 | 2026-12-07 | Additive: a moderator's admin-web token may upload evidence photos through `/api/v1/evidence-images/*` and attach them with `POST /admin/disputes/{id}/evidence` (UI-G4, now covered by a test) | W07 "Thêm bằng chứng" uses the same two-step upload as A35 |
 | 2026-12-06 | `POST /api/v1/admin/users/{id}/lock`, `/suspend` and `/unlock` are **removed** (plan D1). Sanctions are `POST /api/v1/admin/sanctions` and `POST /api/v1/admin/sanctions/{id}/lift`; every sanction has an id, a reason, an appeal window and a history | W06 uses the endpoints of flow FW6 |
@@ -220,7 +221,8 @@ Effects of the actions: REFUND on an ACCEPTED trade cancels it (Payment refunds 
 | `QueueItem` (W03 row) | `id, targetType, targetId, targetUserId, targetUserName, reporterId, reporterName, reasonCode, reasonLabel, description, status, assignedTo, createdAt, version` |
 | `ReportDetail` | `report, targetSnapshot, evidenceUrls[], handledBy, actionTaken, resolutionNote, handledAt, penaltyApplied, otherReportsOnTarget[], targetUserSanctions[], targetUserReputation` |
 | `SanctionView` | `id, userId, type, durationDays, reason, reportId, issuedBy, status, startsAt, endsAt, liftedAt, liftReason, appealDeadline, appealStatus` |
-| `AppealView` / `AppealDetail` | `id, sanctionId, userId, statement, status, reviewedBy, decisionNote, createdAt, decidedAt, version` / `{appeal, sanction}` |
+| `AdminSanctionView` (W06 row) | `id, userId, userName, type, durationDays, reason, reportId, issuedBy, issuedByName, status, startsAt, endsAt, liftedAt, liftReason, appealDeadline, appealStatus` |
+| `AppealView` / `AppealDetail` | `id, sanctionId, userId, userName, statement, status, reviewedBy, decisionNote, createdAt, decidedAt, version` / `{appeal, sanction}` |
 | `PartyDisputeView` | `id, type, transactionId, reviewId, appointmentId, raisedBy, againstUserId, reasonCode, description, status, resolutionActions[], resolutionNote, createdAt, resolvedAt, withdrawnAt, myEvidence[]` |
 | `AdminDisputeView` | the above plus `raisedByName, againstUserName, paymentId, assignedTo, proposal{outcome, actions, note, proposedBy, proposedAt}, resolvedBy, approvedBy, reputationReversed, version, transaction, payment, evidence[]` |
 | `UploadTicket` / `EvidenceImageView` | `imageId, uploadUrl, uploadMethod (PUT), contentType, expiresAt, maxSizeBytes` / `imageId, status, rejectReason, url` |

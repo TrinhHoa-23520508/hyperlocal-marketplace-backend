@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
@@ -18,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import vn.edu.uit.nearby.nearby_backend.identity.AccountSanctions;
 import vn.edu.uit.nearby.nearby_backend.identity.AdminAudit;
 import vn.edu.uit.nearby.nearby_backend.identity.AuditRecord;
+import vn.edu.uit.nearby.nearby_backend.identity.UserSummaries;
 import vn.edu.uit.nearby.nearby_backend.moderation.SanctionIssued;
 import vn.edu.uit.nearby.nearby_backend.moderation.domain.sanction.Appeal;
 import vn.edu.uit.nearby.nearby_backend.moderation.domain.sanction.AppealWindow;
@@ -55,6 +57,8 @@ public class SanctionService {
 
 	private final AdminAudit audit;
 
+	private final UserSummaries users;
+
 	private final ModerationParameters parameters;
 
 	private final ApplicationEventPublisher events;
@@ -62,11 +66,12 @@ public class SanctionService {
 	private final Clock clock;
 
 	SanctionService(SanctionRepository sanctions, AppealRepository appeals, AccountSanctions accounts, AdminAudit audit,
-			ModerationParameters parameters, ApplicationEventPublisher events, Clock clock) {
+			UserSummaries users, ModerationParameters parameters, ApplicationEventPublisher events, Clock clock) {
 		this.sanctions = sanctions;
 		this.appeals = appeals;
 		this.accounts = accounts;
 		this.audit = audit;
+		this.users = users;
 		this.parameters = parameters;
 		this.events = events;
 		this.clock = clock;
@@ -80,6 +85,26 @@ public class SanctionService {
 			@Nullable UUID reportId, UUID issuedBy, SanctionStatus status, Instant startsAt, @Nullable Instant endsAt,
 			@Nullable Instant liftedAt, @Nullable String liftReason, Instant appealDeadline,
 			@Nullable String appealStatus) {
+
+	}
+
+	/**
+	 * A row of the W06 sanction list (BG-1): the view plus the sanctioned user's and the
+	 * issuer's names, null for an unknown account. Staff only: the user's own view
+	 * ({@link SanctionView}) never names the moderator.
+	 */
+	public record AdminSanctionView(UUID id, UUID userId, @Nullable String userName, SanctionType type,
+			@Nullable Integer durationDays, String reason, @Nullable UUID reportId, UUID issuedBy,
+			@Nullable String issuedByName, SanctionStatus status, Instant startsAt, @Nullable Instant endsAt,
+			@Nullable Instant liftedAt, @Nullable String liftReason, Instant appealDeadline,
+			@Nullable String appealStatus) {
+
+		static AdminSanctionView of(SanctionView view, Map<UUID, String> names) {
+			return new AdminSanctionView(view.id(), view.userId(), names.get(view.userId()), view.type(),
+					view.durationDays(), view.reason(), view.reportId(), view.issuedBy(), names.get(view.issuedBy()),
+					view.status(), view.startsAt(), view.endsAt(), view.liftedAt(), view.liftReason(),
+					view.appealDeadline(), view.appealStatus());
+		}
 
 	}
 
@@ -179,14 +204,16 @@ public class SanctionService {
 	 * W06: newest first.
 	 */
 	@Transactional(readOnly = true)
-	public CursorPage<SanctionView> page(@Nullable SanctionStatus status, @Nullable UUID userId,
+	public CursorPage<AdminSanctionView> page(@Nullable SanctionStatus status, @Nullable UUID userId,
 			@Nullable String cursor, @Nullable Integer requestedLimit) {
 		int limit = CursorPage.clampLimit(requestedLimit);
 		Keyset after = Keyset.newestFirst(Cursor.decode(cursor).orElse(null));
 		List<Sanction> fetched = sanctions.findPage(status, userId, after.at(), after.id(),
 				PageRequest.ofSize(limit + 1));
+		Map<UUID, String> names = users.displayNamesOf(
+				fetched.stream().flatMap(sanction -> Stream.of(sanction.getUserId(), sanction.getIssuedBy())).toList());
 		return CursorPage.of(fetched, limit, sanction -> new Cursor(sanction.getCreatedAt(), sanction.getId()))
-			.map(this::viewOf);
+			.map(sanction -> AdminSanctionView.of(viewOf(sanction), names));
 	}
 
 	/**

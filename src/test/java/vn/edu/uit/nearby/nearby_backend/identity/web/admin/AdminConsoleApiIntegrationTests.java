@@ -215,7 +215,8 @@ class AdminConsoleApiIntegrationTests {
 	class Console {
 
 		@Test
-		@DisplayName("FR-AD-03: each W16 command leaves exactly one audit row with IP and request id; W15 finds it")
+		@DisplayName("FR-AD-03: each W16 command leaves exactly one audit row with IP and request id; W15 finds it, "
+				+ "naming the actor (BG-1)")
 		void staffCommandsAreAuditedOnce() throws Exception {
 			User superAdmin = admin(AdminRole.SUPER_ADMIN);
 			String bearer = AdminTokens.bearer(tokens, superAdmin.getId(), AdminRole.SUPER_ADMIN);
@@ -251,7 +252,9 @@ class AdminConsoleApiIntegrationTests {
 				.andExpect(jsonPath("$.items[1].action").value("STAFF_CREATED"))
 				.andExpect(jsonPath("$.items[1].requestId").value("req-staff-1"))
 				.andExpect(jsonPath("$.items[1].ip").value("127.0.0.1"))
-				.andExpect(jsonPath("$.items[1].actorRoles").value("SUPER_ADMIN"));
+				.andExpect(jsonPath("$.items[1].actorRoles").value("SUPER_ADMIN"))
+				.andExpect(jsonPath("$.items[1].actorId").value(superAdmin.getId().toString()))
+				.andExpect(jsonPath("$.items[1].actorName").value("Api Admin"));
 		}
 
 		@Test

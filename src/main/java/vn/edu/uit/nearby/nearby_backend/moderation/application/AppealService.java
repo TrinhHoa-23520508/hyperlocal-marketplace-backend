@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import vn.edu.uit.nearby.nearby_backend.identity.AdminAudit;
 import vn.edu.uit.nearby.nearby_backend.identity.AuditRecord;
+import vn.edu.uit.nearby.nearby_backend.identity.UserSummaries;
 import vn.edu.uit.nearby.nearby_backend.moderation.AppealDecided;
 import vn.edu.uit.nearby.nearby_backend.moderation.domain.sanction.Appeal;
 import vn.edu.uit.nearby.nearby_backend.moderation.domain.sanction.Appeal.AppealDecision;
@@ -49,6 +50,8 @@ public class AppealService {
 
 	private final SanctionService sanctionService;
 
+	private final UserSummaries users;
+
 	private final ModerationParameters parameters;
 
 	private final AdminAudit audit;
@@ -58,19 +61,21 @@ public class AppealService {
 	private final Clock clock;
 
 	AppealService(AppealRepository appeals, SanctionRepository sanctions, SanctionService sanctionService,
-			ModerationParameters parameters, AdminAudit audit, ApplicationEventPublisher events, Clock clock) {
+			UserSummaries users, ModerationParameters parameters, AdminAudit audit, ApplicationEventPublisher events,
+			Clock clock) {
 		this.appeals = appeals;
 		this.sanctions = sanctions;
 		this.sanctionService = sanctionService;
+		this.users = users;
 		this.parameters = parameters;
 		this.audit = audit;
 		this.events = events;
 		this.clock = clock;
 	}
 
-	public record AppealView(UUID id, UUID sanctionId, UUID userId, String statement, AppealStatus status,
-			@Nullable UUID reviewedBy, @Nullable String decisionNote, Instant createdAt, @Nullable Instant decidedAt,
-			long version) {
+	public record AppealView(UUID id, UUID sanctionId, UUID userId, @Nullable String userName, String statement,
+			AppealStatus status, @Nullable UUID reviewedBy, @Nullable String decisionNote, Instant createdAt,
+			@Nullable Instant decidedAt, long version) {
 
 	}
 
@@ -108,8 +113,9 @@ public class AppealService {
 		int limit = CursorPage.clampLimit(requestedLimit);
 		Keyset after = Keyset.oldestFirst(Cursor.decode(cursor).orElse(null));
 		List<Appeal> fetched = appeals.findPage(status, after.at(), after.id(), PageRequest.ofSize(limit + 1));
+		Map<UUID, String> names = users.displayNamesOf(fetched.stream().map(Appeal::getUserId).toList());
 		return CursorPage.of(fetched, limit, appeal -> new Cursor(appeal.getCreatedAt(), appeal.getId()))
-			.map(AppealService::viewOf);
+			.map(appeal -> viewOf(appeal, names));
 	}
 
 	@Transactional(readOnly = true)
@@ -168,10 +174,17 @@ public class AppealService {
 		return appeal;
 	}
 
-	static AppealView viewOf(Appeal appeal) {
-		return new AppealView(appeal.getId(), appeal.getSanctionId(), appeal.getUserId(), appeal.getStatement(),
-				appeal.getStatus(), appeal.getReviewedBy(), appeal.getDecisionNote(), appeal.getCreatedAt(),
-				appeal.getDecidedAt(), appeal.getVersion());
+	private AppealView viewOf(Appeal appeal) {
+		return viewOf(appeal, users.displayNamesOf(List.of(appeal.getUserId())));
+	}
+
+	/**
+	 * BG-1: the appellant's name for W06; for the user's own answer it is their own name.
+	 */
+	private static AppealView viewOf(Appeal appeal, Map<UUID, String> names) {
+		return new AppealView(appeal.getId(), appeal.getSanctionId(), appeal.getUserId(), names.get(appeal.getUserId()),
+				appeal.getStatement(), appeal.getStatus(), appeal.getReviewedBy(), appeal.getDecisionNote(),
+				appeal.getCreatedAt(), appeal.getDecidedAt(), appeal.getVersion());
 	}
 
 	private static ResourceNotFoundException notFound() {

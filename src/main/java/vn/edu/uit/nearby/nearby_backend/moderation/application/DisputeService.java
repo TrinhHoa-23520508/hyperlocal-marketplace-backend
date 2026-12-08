@@ -3,13 +3,13 @@ package vn.edu.uit.nearby.nearby_backend.moderation.application;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
@@ -678,14 +678,9 @@ public class DisputeService {
 	 * UI-G3: the two parties' names in one batch for a W07 page.
 	 */
 	private Map<UUID, String> namesOf(List<Dispute> page) {
-		Set<UUID> ids = new HashSet<>();
-		page.forEach(dispute -> {
-			ids.add(dispute.getRaisedBy());
-			ids.add(dispute.getAgainstUserId());
-		});
-		Map<UUID, String> names = new HashMap<>();
-		users.summariesOf(ids).forEach((id, summary) -> names.put(id, summary.displayName()));
-		return names;
+		return users.displayNamesOf(page.stream()
+			.flatMap(dispute -> Stream.of(dispute.getRaisedBy(), dispute.getAgainstUserId()))
+			.toList());
 	}
 
 	private AdminDisputeView adminViewOf(Dispute dispute, boolean withDetail, Map<UUID, String> names) {
