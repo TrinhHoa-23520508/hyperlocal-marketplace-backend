@@ -47,6 +47,7 @@ public class AuditAndStatisticsController {
 			summary = "Audit rows newest first, by actor, action, target and time range (UC-AD-16)")
 	@PreAuthorize(AdminPermissions.AUDIT_READ)
 	@GetMapping(ApiPaths.ADMIN_AUDIT_LOG)
+	@ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
 	@ApiResponse(responseCode = "400", description = "INVALID_CURSOR | VALIDATION_FAILED: malformed actorId or time")
 	public CursorPage<AuditEntryView> searchAuditLog(@RequestParam(required = false) @Nullable UUID actorId,
 			@RequestParam(required = false) @Nullable String action,
@@ -66,6 +67,7 @@ public class AuditAndStatisticsController {
 					+ "(UC-AD-15)")
 	@PreAuthorize(AdminPermissions.STATISTICS_READ)
 	@GetMapping(ApiPaths.ADMIN_STATISTICS)
+	@ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
 	@ApiResponse(responseCode = "400",
 			description = "INVALID_STATISTICS_RANGE: from after to or more than 366 days | VALIDATION_FAILED")
 	public StatisticsReport statistics(

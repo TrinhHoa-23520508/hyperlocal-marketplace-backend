@@ -72,6 +72,7 @@ public class PaymentController {
 	@Operation(operationId = "getPaymentOptions",
 			summary = "The methods the buyer may choose, with fee, total or the reason a method is off (UC-PM-01, A22/A23)")
 	@GetMapping("/transactions/{transactionId}/payment-options")
+	@ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
 	@ApiResponse(responseCode = "404", description = "TRANSACTION_NOT_FOUND: unknown or not the caller's")
 	public PaymentOptions options(@PathVariable UUID transactionId) {
 		return methods.options(CurrentUser.requireId(), transactionId);
@@ -80,6 +81,7 @@ public class PaymentController {
 	@Operation(operationId = "choosePaymentMethod",
 			summary = "Choose CASH, BANK_TRANSFER_QR or SAFE_PAYMENT; voids an issued QR (UC-PM-01, FR-PM-01)")
 	@PutMapping("/transactions/{transactionId}/payment-method")
+	@ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
 	@ApiResponse(responseCode = "403", description = "ACCESS_DENIED: not the buyer")
 	@ApiResponse(responseCode = "404", description = "TRANSACTION_NOT_FOUND")
 	@ApiResponse(responseCode = "409",
@@ -134,6 +136,7 @@ public class PaymentController {
 	@Operation(operationId = "confirmTransferReceived",
 			summary = "The seller confirms the VietQR transfer arrived: CONFIRMED_BY_SELLER (UC-PM-04)")
 	@PostMapping("/payments/{paymentId}/confirm-received")
+	@ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
 	@ApiResponse(responseCode = "403", description = "ACCESS_DENIED: not the seller")
 	@ApiResponse(responseCode = "404", description = "PAYMENT_NOT_FOUND: unknown or not the caller's")
 	@ApiResponse(responseCode = "409", description = "PAYMENT_STATUS_CONFLICT: status, the QR is not QR_ISSUED")
@@ -156,6 +159,7 @@ public class PaymentController {
 	@Operation(operationId = "getPayment",
 			summary = "One receipt: amount, fee, total, method, provider, status, times, refund, payout (FR-PM-10)")
 	@GetMapping("/payments/{paymentId}")
+	@ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
 	@ApiResponse(responseCode = "404", description = "PAYMENT_NOT_FOUND: unknown or not the caller's")
 	public PaymentDetail detail(@PathVariable UUID paymentId) {
 		return queries.detail(CurrentUser.requireId(), paymentId);

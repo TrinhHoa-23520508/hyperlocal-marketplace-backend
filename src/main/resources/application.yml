@@ -109,6 +109,7 @@ management:
         http.server.requests: 100ms,300ms,1s
 
 springdoc:
+  default-produces-media-type: application/json
   api-docs:
     path: /v3/api-docs
   swagger-ui:

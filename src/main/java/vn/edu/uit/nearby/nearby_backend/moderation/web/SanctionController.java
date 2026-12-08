@@ -53,6 +53,7 @@ public class SanctionController {
 	@Operation(operationId = "getSanction",
 			summary = "A36: one sanction; works with a normal token or the appeal token of the sign-in refusal")
 	@GetMapping(ApiPaths.SANCTION_DETAIL)
+	@ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
 	@ApiResponse(responseCode = "404",
 			description = "SANCTION_NOT_FOUND: unknown, someone else's, or not the one the appeal token names")
 	public SanctionView get(@PathVariable UUID sanctionId) {

@@ -79,6 +79,7 @@ public class ReportController {
 	@Operation(operationId = "listMyReports",
 			summary = "My reports, newest first, with their status only (FR-MD-01 \"người báo cáo chỉ thấy trạng thái\")")
 	@GetMapping(ApiPaths.MY_REPORTS)
+	@ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
 	@ApiResponse(responseCode = "400", description = "INVALID_CURSOR")
 	public CursorPage<MyReportView> mine(@RequestParam(required = false) @Nullable String cursor,
 			@RequestParam(required = false) @Nullable Integer limit) {

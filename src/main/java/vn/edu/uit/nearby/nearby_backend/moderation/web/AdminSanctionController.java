@@ -68,6 +68,7 @@ public class AdminSanctionController {
 	@Operation(operationId = "adminListSanctions", summary = "W06: sanctions newest first; filter by status, user")
 	@PreAuthorize(AdminPermissions.SANCTIONS_MANAGE)
 	@GetMapping(ApiPaths.ADMIN_SANCTIONS)
+	@ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
 	@ApiResponse(responseCode = "400", description = "INVALID_CURSOR")
 	public CursorPage<SanctionView> list(@RequestParam(required = false) @Nullable SanctionStatus status,
 			@RequestParam(required = false) @Nullable UUID userId,
@@ -80,6 +81,7 @@ public class AdminSanctionController {
 			summary = "Lift an ACTIVE sanction; the account is ACTIVE again (tab:sm-moderation ACTIVE → LIFTED)")
 	@PreAuthorize(AdminPermissions.SANCTIONS_MANAGE)
 	@PostMapping(ApiPaths.ADMIN_SANCTIONS + "/{sanctionId}/lift")
+	@ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
 	@ApiResponse(responseCode = "400", description = "REASON_REQUIRED")
 	@ApiResponse(responseCode = "404", description = "SANCTION_NOT_FOUND")
 	@ApiResponse(responseCode = "409", description = "SANCTION_STATUS_CONFLICT: not ACTIVE")
@@ -90,6 +92,7 @@ public class AdminSanctionController {
 	@Operation(operationId = "adminListAppeals", summary = "W06 appeals, oldest first; filter by status")
 	@PreAuthorize(AdminPermissions.SANCTIONS_MANAGE)
 	@GetMapping(ApiPaths.ADMIN_APPEALS)
+	@ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
 	@ApiResponse(responseCode = "400", description = "INVALID_CURSOR")
 	public CursorPage<AppealView> appeals(@RequestParam(required = false) @Nullable AppealStatus status,
 			@RequestParam(required = false) @Nullable String cursor,
@@ -100,6 +103,7 @@ public class AdminSanctionController {
 	@Operation(operationId = "adminGetAppeal", summary = "An appeal with the sanction it is about")
 	@PreAuthorize(AdminPermissions.SANCTIONS_MANAGE)
 	@GetMapping(ApiPaths.ADMIN_APPEALS + "/{appealId}")
+	@ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
 	@ApiResponse(responseCode = "404", description = "APPEAL_NOT_FOUND")
 	public AppealDetail appeal(@PathVariable UUID appealId) {
 		return appeals.detail(appealId);
@@ -109,6 +113,7 @@ public class AdminSanctionController {
 			summary = "Take a SUBMITTED appeal; never the moderator who issued the sanction (UC-AD-05)")
 	@PreAuthorize(AdminPermissions.SANCTIONS_MANAGE)
 	@PostMapping(ApiPaths.ADMIN_APPEALS + "/{appealId}/claim")
+	@ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
 	@ApiResponse(responseCode = "403", description = "SAME_OPERATOR_FORBIDDEN: issued the sanction")
 	@ApiResponse(responseCode = "404", description = "APPEAL_NOT_FOUND")
 	@ApiResponse(responseCode = "409", description = "APPEAL_STATUS_CONFLICT | VERSION_CONFLICT")
@@ -120,6 +125,7 @@ public class AdminSanctionController {
 			summary = "SANCTION_UPHELD keeps it; SANCTION_LIFTED lifts it and restores the account (UC-AD-05)")
 	@PreAuthorize(AdminPermissions.SANCTIONS_MANAGE)
 	@PostMapping(ApiPaths.ADMIN_APPEALS + "/{appealId}/decision")
+	@ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
 	@ApiResponse(responseCode = "400", description = "REASON_REQUIRED: note blank")
 	@ApiResponse(responseCode = "403", description = "SAME_OPERATOR_FORBIDDEN: not the reviewer")
 	@ApiResponse(responseCode = "404", description = "APPEAL_NOT_FOUND")

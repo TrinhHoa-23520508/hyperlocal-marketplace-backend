@@ -36,6 +36,7 @@ public class AdminUserController {
 	@Operation(summary = "Search accounts by phone, email or display name, newest first (W05)")
 	@PreAuthorize(AdminPermissions.USER_360_VIEW)
 	@GetMapping
+	@ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
 	@ApiResponse(responseCode = "400", description = "INVALID_CURSOR")
 	public CursorPage<AdminUserResponse> searchUsers(@RequestParam(required = false) @Nullable String query,
 			@RequestParam(required = false) @Nullable AccountStatus status,
@@ -48,6 +49,7 @@ public class AdminUserController {
 	@Operation(summary = "Get one account (W05)")
 	@PreAuthorize(AdminPermissions.USER_360_VIEW)
 	@GetMapping("/{userId}")
+	@ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
 	@ApiResponse(responseCode = "404", description = "USER_NOT_FOUND")
 	public AdminUserResponse getUser(@PathVariable UUID userId) {
 		return AdminUserResponse.from(administrationService.getUser(userId));

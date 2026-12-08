@@ -111,6 +111,7 @@ public class TransactionController {
 	@Operation(operationId = "getTransaction",
 			summary = "One transaction with its timeline, meetings and the caller's actions (A22)")
 	@GetMapping("/{transactionId}")
+	@ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
 	@ApiResponse(responseCode = "404", description = "TRANSACTION_NOT_FOUND: unknown or not the caller's")
 	public TransactionDetail detail(@PathVariable UUID transactionId) {
 		return queries.detail(CurrentUser.requireId(), transactionId);
@@ -122,6 +123,7 @@ public class TransactionController {
 	@Parameter(name = HeaderNames.IDEMPOTENCY_KEY, in = ParameterIn.HEADER, required = true,
 			description = IDEMPOTENCY_KEY_DESCRIPTION)
 	@PostMapping("/{transactionId}/accept")
+	@ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
 	@ApiResponse(responseCode = "403", description = "ACCESS_DENIED: not the seller")
 	@ApiResponse(responseCode = "409", description = "TRANSACTION_NOT_OFFERED | LISTING_ALREADY_RESERVED: another "
 			+ "transaction holds the listing | LISTING_NOT_AVAILABLE | LISTING_AREA_EXPIRED | VERSION_CONFLICT")
@@ -138,6 +140,7 @@ public class TransactionController {
 	@Parameter(name = HeaderNames.IDEMPOTENCY_KEY, in = ParameterIn.HEADER, required = true,
 			description = IDEMPOTENCY_KEY_DESCRIPTION)
 	@PostMapping("/{transactionId}/reject")
+	@ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
 	@ApiResponse(responseCode = "403", description = "ACCESS_DENIED: not the seller")
 	@ApiResponse(responseCode = "409", description = "TRANSACTION_NOT_OFFERED | VERSION_CONFLICT")
 	public TransactionDetail reject(@PathVariable UUID transactionId, @Valid @RequestBody TradeRequests.Reject request,
@@ -152,6 +155,7 @@ public class TransactionController {
 	@Parameter(name = HeaderNames.IDEMPOTENCY_KEY, in = ParameterIn.HEADER, required = true,
 			description = IDEMPOTENCY_KEY_DESCRIPTION)
 	@PostMapping("/{transactionId}/withdraw")
+	@ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
 	@ApiResponse(responseCode = "403", description = "ACCESS_DENIED: not the buyer")
 	@ApiResponse(responseCode = "409",
 			description = "TRANSACTION_ALREADY_ACCEPTED: cancel instead | TRANSACTION_NOT_OFFERED | VERSION_CONFLICT")
@@ -213,6 +217,7 @@ public class TransactionController {
 	@Parameter(name = HeaderNames.IDEMPOTENCY_KEY, in = ParameterIn.HEADER, required = true,
 			description = IDEMPOTENCY_KEY_DESCRIPTION)
 	@PostMapping("/{transactionId}/deny-sale")
+	@ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
 	@ApiResponse(responseCode = "403", description = "ACCESS_DENIED: not the buyer")
 	@ApiResponse(responseCode = "409",
 			description = "SALE_DENY_WINDOW_CLOSED | TRANSACTION_NOT_ACCEPTED | " + "DISPUTE_OPEN | VERSION_CONFLICT")

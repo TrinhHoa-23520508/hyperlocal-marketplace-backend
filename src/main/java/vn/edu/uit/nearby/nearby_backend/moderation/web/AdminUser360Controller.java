@@ -34,6 +34,7 @@ public class AdminUser360Controller {
 					+ "verifications with device signals (exact point gone after 90 days, BR-05); audited")
 	@PreAuthorize(AdminPermissions.USER_360_VIEW)
 	@GetMapping(ApiPaths.ADMIN_USER_360)
+	@ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
 	@ApiResponse(responseCode = "404", description = "USER_NOT_FOUND")
 	public User360 get(@PathVariable UUID userId) {
 		return user360.open(CurrentUser.requireId(), userId);

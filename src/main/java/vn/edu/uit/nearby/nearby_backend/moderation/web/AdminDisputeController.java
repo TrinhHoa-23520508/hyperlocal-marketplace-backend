@@ -55,6 +55,7 @@ public class AdminDisputeController {
 					+ "Finance queue")
 	@PreAuthorize(AdminPermissions.DISPUTES_READ)
 	@GetMapping
+	@ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
 	@ApiResponse(responseCode = "400", description = "INVALID_CURSOR")
 	public CursorPage<AdminDisputeView> list(@RequestParam(required = false) @Nullable DisputeStatus status,
 			@RequestParam(required = false) @Nullable DisputeType type,
@@ -68,6 +69,7 @@ public class AdminDisputeController {
 			summary = "W07 detail: both parties' evidence, the trade, the payment and any waiting proposal")
 	@PreAuthorize(AdminPermissions.DISPUTES_READ)
 	@GetMapping("/{disputeId}")
+	@ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
 	@ApiResponse(responseCode = "404", description = "DISPUTE_NOT_FOUND")
 	public AdminDisputeView get(@PathVariable UUID disputeId) {
 		return disputes.detail(disputeId);
@@ -77,6 +79,7 @@ public class AdminDisputeController {
 			summary = "The chat of the trade (UC-AD-06 step 2); each read writes an audit row (FR-AD-03)")
 	@PreAuthorize(AdminPermissions.DISPUTES_DECIDE)
 	@GetMapping("/{disputeId}/transcript")
+	@ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
 	@ApiResponse(responseCode = "404", description = "DISPUTE_NOT_FOUND")
 	public List<TranscriptLine> transcript(@PathVariable UUID disputeId) {
 		return disputes.transcript(CurrentUser.requireId(), disputeId);
@@ -85,6 +88,7 @@ public class AdminDisputeController {
 	@Operation(operationId = "adminClaimDispute", summary = "Take an OPEN dispute: IN_REVIEW, assigned to me")
 	@PreAuthorize(AdminPermissions.DISPUTES_DECIDE)
 	@PostMapping("/{disputeId}/claim")
+	@ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
 	@ApiResponse(responseCode = "403", description = "SAME_OPERATOR_FORBIDDEN: the moderator is a party (E2)")
 	@ApiResponse(responseCode = "404", description = "DISPUTE_NOT_FOUND")
 	@ApiResponse(responseCode = "409", description = "DISPUTE_STATUS_CONFLICT | VERSION_CONFLICT")
@@ -95,6 +99,7 @@ public class AdminDisputeController {
 	@Operation(operationId = "adminAddDisputeEvidence", summary = "Attach a note or photos of my own (step 3)")
 	@PreAuthorize(AdminPermissions.DISPUTES_DECIDE)
 	@PostMapping("/{disputeId}/evidence")
+	@ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
 	@ApiResponse(responseCode = "404", description = "DISPUTE_NOT_FOUND")
 	@ApiResponse(responseCode = "409", description = "DISPUTE_STATUS_CONFLICT")
 	@ApiResponse(responseCode = "422", description = "IMAGE_INVALID")
@@ -107,6 +112,7 @@ public class AdminDisputeController {
 					+ "(UC-AD-06 steps 4-8)")
 	@PreAuthorize(AdminPermissions.DISPUTES_DECIDE)
 	@PostMapping("/{disputeId}/resolution")
+	@ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
 	@ApiResponse(responseCode = "400", description = "REASON_REQUIRED: note blank")
 	@ApiResponse(responseCode = "403", description = "SAME_OPERATOR_FORBIDDEN: not the assigned moderator")
 	@ApiResponse(responseCode = "404", description = "DISPUTE_NOT_FOUND")
@@ -124,6 +130,7 @@ public class AdminDisputeController {
 			summary = "Finance approves the money action; it runs now and the dispute is resolved (D7)")
 	@PreAuthorize(AdminPermissions.DISPUTES_APPROVE_MONEY)
 	@PostMapping("/{disputeId}/approve")
+	@ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
 	@ApiResponse(responseCode = "403",
 			description = "SAME_OPERATOR_FORBIDDEN: the proposer or a party cannot approve (two-person rule)")
 	@ApiResponse(responseCode = "404", description = "DISPUTE_NOT_FOUND")
@@ -137,6 +144,7 @@ public class AdminDisputeController {
 			summary = "Finance sends the proposal back; the dispute stays IN_REVIEW without it (UC-AD-06 A4)")
 	@PreAuthorize(AdminPermissions.DISPUTES_APPROVE_MONEY)
 	@PostMapping("/{disputeId}/reject-proposal")
+	@ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
 	@ApiResponse(responseCode = "400", description = "REASON_REQUIRED")
 	@ApiResponse(responseCode = "403", description = "SAME_OPERATOR_FORBIDDEN")
 	@ApiResponse(responseCode = "404", description = "DISPUTE_NOT_FOUND")

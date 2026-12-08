@@ -58,6 +58,7 @@ public class DisputeController {
 
 	@Operation(operationId = "listMyDisputes", summary = "Disputes I raised or that are against me, newest first")
 	@GetMapping(ApiPaths.DISPUTES_BASE)
+	@ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
 	@ApiResponse(responseCode = "400", description = "INVALID_CURSOR")
 	public CursorPage<PartyDisputeView> mine(@RequestParam(required = false) @Nullable String cursor,
 			@RequestParam(required = false) @Nullable Integer limit) {
@@ -66,6 +67,7 @@ public class DisputeController {
 
 	@Operation(operationId = "getDispute", summary = "One dispute with the evidence I sent (plan D9)")
 	@GetMapping(ApiPaths.DISPUTE_DETAIL)
+	@ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
 	@ApiResponse(responseCode = "404", description = "DISPUTE_NOT_FOUND: unknown or not a party")
 	public PartyDisputeView get(@PathVariable UUID disputeId) {
 		return disputes.ofParty(CurrentUser.requireId(), disputeId);
@@ -87,6 +89,7 @@ public class DisputeController {
 			summary = "The one who raised it withdraws it while OPEN; the trade resumes, reputation unfreezes "
 					+ "(tab:sm-moderation OPEN → WITHDRAWN)")
 	@PostMapping(ApiPaths.DISPUTE_DETAIL + "/withdraw")
+	@ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
 	@ApiResponse(responseCode = "404", description = "DISPUTE_NOT_FOUND: unknown or not the one who raised it")
 	@ApiResponse(responseCode = "409", description = "DISPUTE_STATUS_CONFLICT: not OPEN any more")
 	public PartyDisputeView withdraw(@PathVariable UUID disputeId) {
