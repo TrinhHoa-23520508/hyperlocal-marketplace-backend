@@ -66,6 +66,7 @@ public class ReviewController {
 			summary = "A26: partner, listing title, completion date, days left, my review and, once both are "
 					+ "published, the partner's (UC-RV-01 steps 1-2)")
 	@GetMapping(ApiPaths.TRANSACTION_REVIEW)
+	@ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
 	@ApiResponse(responseCode = "404", description = "TRANSACTION_NOT_FOUND: unknown or not the caller's")
 	public ReviewContextView context(@PathVariable UUID transactionId) {
 		return queries.context(CurrentUser.requireId(), transactionId);
@@ -96,6 +97,7 @@ public class ReviewController {
 
 	@Operation(operationId = "editReview", summary = "Edit my review while it is PENDING (FR-RP-04)")
 	@PatchMapping(ApiPaths.REVIEWS_BASE + "/{reviewId}")
+	@ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
 	@ApiResponse(responseCode = "403", description = "ACCESS_DENIED: account not ACTIVE")
 	@ApiResponse(responseCode = "404", description = "REVIEW_NOT_FOUND: unknown or not the caller's")
 	@ApiResponse(responseCode = "409",
@@ -109,6 +111,7 @@ public class ReviewController {
 			summary = "A user's published reviews, newest first: stars, positive tags, comment (FR-RP-05, A11)")
 	@SecurityRequirements
 	@GetMapping(ApiPaths.PUBLIC_USER_REVIEWS)
+	@ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
 	@ApiResponse(responseCode = "400", description = "INVALID_CURSOR")
 	public CursorPage<PublicReviewView> userReviews(@PathVariable UUID userId,
 			@RequestParam(required = false) @Nullable String cursor,

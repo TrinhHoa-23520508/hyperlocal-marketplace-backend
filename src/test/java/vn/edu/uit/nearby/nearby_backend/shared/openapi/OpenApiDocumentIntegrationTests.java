@@ -75,6 +75,49 @@ class OpenApiDocumentIntegrationTests {
 	}
 
 	@Test
+	void everyOperationDocumentsItsSuccessResponse() throws Exception {
+		String document = mvc.perform(get("/v3/api-docs")).andReturn().getResponse().getContentAsString();
+		Map<String, Map<String, Map<String, Object>>> paths = JsonPath.read(document, "$.paths");
+
+		List<String> withoutSuccess = paths.entrySet()
+			.stream()
+			.flatMap(path -> path.getValue()
+				.entrySet()
+				.stream()
+				.filter(operation -> successCodes(operation.getValue()).isEmpty())
+				.map(operation -> operation.getKey().toUpperCase() + " " + path.getKey()))
+			.sorted()
+			.toList();
+
+		assertThat(withoutSuccess)
+			.as("springdoc drops the return-type response of a method that declares an @ApiResponse unless "
+					+ "it also has @ResponseStatus; add @ApiResponse(responseCode = \"200\", description = \"OK\", "
+					+ "useReturnTypeSchema = true) so generated clients get the response type")
+			.isEmpty();
+	}
+
+	@Test
+	void successBodiesAreJsonUnlessTheEndpointSaysOtherwise() throws Exception {
+		String document = mvc.perform(get("/v3/api-docs")).andReturn().getResponse().getContentAsString();
+
+		List<String> wildcard = JsonPath.read(document, "$.paths..responses['200','201'].content['*/*']");
+		assertThat(wildcard).as("springdoc.default-produces-media-type keeps generated clients typed").isEmpty();
+		mvc.perform(get("/v3/api-docs"))
+			.andExpect(jsonPath("$.paths['/api/v1/admin/reports'].get.responses['200'].content['application/json']"
+					+ ".schema['$ref']")
+				.value("#/components/schemas/CursorPageQueueItem"))
+			.andExpect(jsonPath("$.paths['/api/v1/admin/payouts/batches/{batchRef}/csv'].get.responses['200']"
+					+ ".content['text/csv']")
+				.exists());
+	}
+
+	@SuppressWarnings("unchecked")
+	private static List<String> successCodes(Map<String, Object> operation) {
+		Map<String, Object> responses = (Map<String, Object>) operation.getOrDefault("responses", Map.of());
+		return responses.keySet().stream().filter(code -> code.startsWith("2")).toList();
+	}
+
+	@Test
 	void webSchemasHaveUniqueNamesSoNoneIsSilentlyReplaced() {
 		JavaClasses classes = new ClassFileImporter().withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
 			.importPackages("vn.edu.uit.nearby.nearby_backend");

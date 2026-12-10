@@ -53,6 +53,7 @@ public class AdminReportController {
 			summary = "W03: reports oldest first (UC-AD-02 step 1); filter by status, target type, reason, assignee")
 	@PreAuthorize(AdminPermissions.REPORTS_MANAGE)
 	@GetMapping
+	@ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
 	@ApiResponse(responseCode = "400", description = "INVALID_CURSOR")
 	public CursorPage<QueueItem> list(@RequestParam(required = false) @Nullable ReportStatus status,
 			@RequestParam(required = false) @Nullable ReportTargetType targetType,
@@ -68,6 +69,7 @@ public class AdminReportController {
 					+ "reputation (UC-AD-02 step 3)")
 	@PreAuthorize(AdminPermissions.REPORTS_MANAGE)
 	@GetMapping("/{reportId}")
+	@ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
 	@ApiResponse(responseCode = "404", description = "REPORT_NOT_FOUND")
 	public ReportDetail get(@PathVariable UUID reportId) {
 		return queue.detail(reportId);
@@ -76,6 +78,7 @@ public class AdminReportController {
 	@Operation(operationId = "adminClaimReport", summary = "Take an OPEN report: IN_REVIEW, assigned to me (step 2)")
 	@PreAuthorize(AdminPermissions.REPORTS_MANAGE)
 	@PostMapping("/{reportId}/claim")
+	@ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
 	@ApiResponse(responseCode = "404", description = "REPORT_NOT_FOUND")
 	@ApiResponse(responseCode = "409",
 			description = "REPORT_STATUS_CONFLICT: not OPEN (another moderator took it, E4) | " + VERSION_CONFLICT)
@@ -86,6 +89,7 @@ public class AdminReportController {
 	@Operation(operationId = "adminReassignReport", summary = "Hand an IN_REVIEW report to another moderator (A3)")
 	@PreAuthorize(AdminPermissions.REPORTS_MANAGE)
 	@PostMapping("/{reportId}/reassign")
+	@ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
 	@ApiResponse(responseCode = "404", description = "REPORT_NOT_FOUND")
 	@ApiResponse(responseCode = "409", description = "REPORT_STATUS_CONFLICT: not IN_REVIEW | " + VERSION_CONFLICT)
 	public ReportDetail reassign(@PathVariable UUID reportId, @Valid @RequestBody Reassign request) {
@@ -98,6 +102,7 @@ public class AdminReportController {
 					+ "(UC-AD-02 steps 4-8)")
 	@PreAuthorize(AdminPermissions.REPORTS_MANAGE)
 	@PostMapping("/{reportId}/decision")
+	@ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
 	@ApiResponse(responseCode = "400",
 			description = "VALIDATION_FAILED: errors[durationDays] not 1/7/30 or "
 					+ "misplaced (R24) | REASON_REQUIRED (E1)")
@@ -116,6 +121,7 @@ public class AdminReportController {
 					+ "audit row per report (UC-AD-02 A1)")
 	@PreAuthorize(AdminPermissions.REPORTS_MANAGE)
 	@PostMapping("/bulk-decision")
+	@ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
 	@ApiResponse(responseCode = "400",
 			description = "VALIDATION_FAILED: reports from different targets | " + "REASON_REQUIRED")
 	@ApiResponse(responseCode = "409", description = "REPORT_STATUS_CONFLICT | " + VERSION_CONFLICT)

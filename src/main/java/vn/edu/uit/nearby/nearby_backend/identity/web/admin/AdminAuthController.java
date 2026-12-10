@@ -51,6 +51,7 @@ public class AdminAuthController {
 
 	@Operation(operationId = "adminLogin", summary = "Sign in with email, password and TOTP code (UC-AD-01)")
 	@PostMapping("/login")
+	@ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
 	@ApiResponse(responseCode = "400", description = "VALIDATION_FAILED | INVALID_EMAIL | INVALID_PHONE")
 	@ApiResponse(responseCode = "401",
 			description = "INVALID_CREDENTIALS: unknown account, not an admin, wrong password or wrong/used code "
@@ -67,6 +68,7 @@ public class AdminAuthController {
 	@Operation(operationId = "adminStartTotpEnrollment",
 			summary = "Create the TOTP secret of the enrollment; calling again replaces it")
 	@PostMapping("/totp/enrollment")
+	@ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
 	@ApiResponse(responseCode = "401", description = "ADMIN_STEP_TOKEN_INVALID: unknown, used or expired token")
 	@ApiResponse(responseCode = "503", description = "TOTP_UNAVAILABLE")
 	public TotpEnrollmentResponse startEnrollment(@Valid @RequestBody TotpEnrollmentRequest request) {
@@ -76,6 +78,7 @@ public class AdminAuthController {
 	@Operation(operationId = "adminConfirmTotpEnrollment",
 			summary = "Confirm the authenticator with its first code; then sign in or change the password")
 	@PostMapping("/totp/enrollment/confirm")
+	@ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
 	@ApiResponse(responseCode = "401",
 			description = "INVALID_CREDENTIALS: wrong code (5 cancel the enrollment) | ADMIN_STEP_TOKEN_INVALID")
 	@ApiResponse(responseCode = "403", description = "PASSWORD_CHANGE_REQUIRED (passwordChangeToken, expiresAt)")
@@ -87,6 +90,7 @@ public class AdminAuthController {
 	@Operation(operationId = "adminChangeRequiredPassword",
 			summary = "Choose an own password after the first sign-in (plan D15)")
 	@PostMapping("/password")
+	@ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
 	@ApiResponse(responseCode = "400", description = "WEAK_PASSWORD (violations) | PASSWORD_REUSED")
 	@ApiResponse(responseCode = "401", description = "ADMIN_STEP_TOKEN_INVALID")
 	public TokenResponse changeRequiredPassword(@Valid @RequestBody RequiredPasswordChangeRequest request) {
@@ -97,6 +101,7 @@ public class AdminAuthController {
 	@Operation(operationId = "adminRefresh",
 			summary = "Rotate the refresh token of an admin-web session; call it on user activity only")
 	@PostMapping("/refresh")
+	@ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
 	@ApiResponse(responseCode = "401",
 			description = "ADMIN_SESSION_EXPIRED: 30 min without refresh or 8 h after sign-in | INVALID_REFRESH_TOKEN "
 					+ "| REFRESH_TOKEN_REUSED (the session is revoked)")

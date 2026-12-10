@@ -112,7 +112,7 @@ paths:
         "200":
           description: OK
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ProfileResponse"
         "401":
@@ -134,6 +134,12 @@ paths:
               $ref: "#/components/schemas/UpdateProfileRequest"
         required: true
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProfileResponse"
         "422":
           description: "NAME_CHANGE_TOO_SOON: nextAllowedAt says when the name can\
             \ change again"
@@ -189,7 +195,7 @@ paths:
         "202":
           description: Accepted
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/AccountDeletionResponse"
         "401":
@@ -208,13 +214,13 @@ paths:
         "200":
           description: The account
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/PayoutAccount"
         "204":
           description: No payout account yet
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/PayoutAccount"
         "401":
@@ -236,6 +242,12 @@ paths:
               $ref: "#/components/schemas/SavePayoutAccountRequest"
         required: true
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayoutAccount"
         "400":
           description: "CURRENT_PASSWORD_INVALID | INVALID_BANK: bankBin | INVALID_ACCOUNT_NUMBER\
             \ | VALIDATION_FAILED: accountHolderName | VALIDATION_FAILED: errors lists\
@@ -295,7 +307,7 @@ paths:
         "200":
           description: OK
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/PreferencesView"
         "401":
@@ -316,6 +328,12 @@ paths:
               $ref: "#/components/schemas/UpdatePreferencesRequest"
         required: true
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PreferencesView"
         "400":
           description: "VALIDATION_FAILED: SYSTEM switched off, MARKETING without\
             \ the PUSH_MARKETING consent, quiet hours that start and end together,\
@@ -348,7 +366,7 @@ paths:
         "200":
           description: OK
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/LocationConsentResponse"
         "401":
@@ -369,6 +387,12 @@ paths:
               $ref: "#/components/schemas/LocationConsentRequest"
         required: true
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LocationConsentResponse"
         "400":
           description: "OUTDATED_TERMS_VERSION: termsVersion is not the current one\
             \ | VALIDATION_FAILED: errors lists each invalid field"
@@ -440,7 +464,7 @@ paths:
         "200":
           description: OK
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ConsentResponse"
         "401":
@@ -531,6 +555,12 @@ paths:
               $ref: "#/components/schemas/ConfirmAvatarRequest"
         required: true
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProfileResponse"
         "400":
           description: "INVALID_AVATAR_KEY | AVATAR_NOT_UPLOADED | INVALID_IMAGE (the\
             \ upload is deleted) | VALIDATION_FAILED: errors lists each invalid field"
@@ -579,6 +609,12 @@ paths:
               $ref: "#/components/schemas/ChoosePaymentMethodRequest"
         required: true
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentOptions"
         "403":
           description: "ACCESS_DENIED: not the buyer"
           content:
@@ -651,6 +687,12 @@ paths:
           maximum: 180.0
           minimum: -180.0
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListingDetailResponse"
         "404":
           description: "LISTING_NOT_FOUND: deleted, removed, hidden, or between users\
             \ who blocked each other"
@@ -678,6 +720,12 @@ paths:
               $ref: "#/components/schemas/EditListingRequest"
         required: true
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnerListingResponse"
         "404":
           description: "LISTING_NOT_FOUND: not one of the caller's listings"
           content:
@@ -816,6 +864,12 @@ paths:
               $ref: "#/components/schemas/RegisterDeviceRequest"
         required: true
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceResponse"
         "400":
           description: "VALIDATION_FAILED: blank or too long id or token, unknown\
             \ platform | VALIDATION_FAILED: errors lists each invalid field"
@@ -904,6 +958,12 @@ paths:
               $ref: "#/components/schemas/SelectActiveAreaRequest"
         required: true
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AreaResponse"
         "400":
           description: "INVALID_RANGE: rangeLevel is not NEAR, MEDIUM or FAR | VALIDATION_FAILED:\
             \ errors lists each invalid field"
@@ -949,6 +1009,12 @@ paths:
               $ref: "#/components/schemas/StaffRolesRequest"
         required: true
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffView"
         "404":
           description: STAFF_NOT_FOUND
           content:
@@ -1007,6 +1073,12 @@ paths:
               $ref: "#/components/schemas/AvatarUploadUrlRequest"
         required: true
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AvatarUploadUrlResponse"
         "400":
           description: "INVALID_IMAGE: not JPEG, PNG or WebP, or over 5 MB | VALIDATION_FAILED:\
             \ errors lists each invalid field"
@@ -1067,7 +1139,7 @@ paths:
         "200":
           description: OK
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/CursorPageTransactionSummary"
         "401":
@@ -1099,7 +1171,7 @@ paths:
         "201":
           description: OFFERED for 48 hours; Location points to it
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/TransactionDetail"
         "403":
@@ -1168,6 +1240,12 @@ paths:
               $ref: "#/components/schemas/VersionOnly"
         required: true
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransactionDetail"
         "403":
           description: "ACCESS_DENIED: not the buyer"
           content:
@@ -1222,7 +1300,7 @@ paths:
           description: PENDING until the partner reviews or 3 days pass; PUBLISHED
             at once when the partner already reviewed (A1)
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/MyReviewView"
         "400":
@@ -1291,6 +1369,12 @@ paths:
               $ref: "#/components/schemas/Reject"
         required: true
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransactionDetail"
         "403":
           description: "ACCESS_DENIED: not the seller"
           content:
@@ -1340,7 +1424,7 @@ paths:
         "201":
           description: QR_ISSUED; Location points to the payment
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/VietQrIssuedResponse"
         "403":
@@ -1399,7 +1483,7 @@ paths:
         "201":
           description: PENDING for 15 minutes; Location points to the payment
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/SafePaymentStartedResponse"
         "403":
@@ -1467,6 +1551,12 @@ paths:
               $ref: "#/components/schemas/VersionOnly"
         required: true
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransactionDetail"
         "403":
           description: "ACCESS_DENIED: not the buyer"
           content:
@@ -1523,7 +1613,7 @@ paths:
           description: Recorded; COMPLETED when the seller had confirmed; repeating
             it changes nothing
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/TransactionDetail"
         "403":
@@ -1581,7 +1671,7 @@ paths:
           description: Recorded; COMPLETED when the buyer had confirmed; repeating
             it changes nothing
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/TransactionDetail"
         "403":
@@ -1640,7 +1730,7 @@ paths:
           description: CANCELLED; listing ACTIVE; lateCancellation when within 2 hours
             of a confirmed meeting
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/TransactionDetail"
         "400":
@@ -1691,7 +1781,7 @@ paths:
         "201":
           description: PROPOSED; the other party confirms or declines
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/AppointmentView"
         "400":
@@ -1748,6 +1838,12 @@ paths:
               $ref: "#/components/schemas/VersionOnly"
         required: true
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransactionDetail"
         "403":
           description: "ACCESS_DENIED: not the seller"
           content:
@@ -1798,7 +1894,7 @@ paths:
         "201":
           description: ACCEPTED; listing RESERVED; open offers REJECTED
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/TransactionDetail"
         "403":
@@ -1863,14 +1959,14 @@ paths:
         "200":
           description: "Branch A: the ACCEPTED transaction now carries the sale"
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/TransactionDetail"
         "201":
           description: "Branch B: a new ACCEPTED transaction; listing SOLD; the buyer\
             \ may deny within 72 hours"
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/TransactionDetail"
         "403":
@@ -1954,7 +2050,7 @@ paths:
         "201":
           description: Created
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/AppealView"
         "401":
@@ -2023,7 +2119,7 @@ paths:
         "201":
           description: Created
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/MyReportView"
         "401":
@@ -2047,6 +2143,12 @@ paths:
           type: string
           format: uuid
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentDetail"
         "403":
           description: "ACCESS_DENIED: not the seller"
           content:
@@ -2087,7 +2189,7 @@ paths:
         "200":
           description: "The provider's reply, e.g. {\"RspCode\":\"00\"}"
           content:
-            '*/*':
+            application/json:
               schema:
                 type: string
         "404":
@@ -2113,7 +2215,7 @@ paths:
         "200":
           description: The provider's reply
           content:
-            '*/*':
+            application/json:
               schema:
                 type: string
         "404":
@@ -2188,7 +2290,7 @@ paths:
         "201":
           description: The new listing; Location points to its detail
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/OwnerListingResponse"
         "400":
@@ -2252,6 +2354,12 @@ paths:
               $ref: "#/components/schemas/VersionRequest"
         required: true
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnerListingResponse"
         "404":
           description: LISTING_NOT_FOUND
           content:
@@ -2303,6 +2411,12 @@ paths:
               $ref: "#/components/schemas/VersionRequest"
         required: true
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnerListingResponse"
         "400":
           description: "IDEMPOTENCY_KEY_REQUIRED | VALIDATION_FAILED: errors lists\
             \ each invalid field"
@@ -2350,6 +2464,12 @@ paths:
               $ref: "#/components/schemas/VersionRequest"
         required: true
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnerListingResponse"
         "404":
           description: LISTING_NOT_FOUND
           content:
@@ -2390,6 +2510,12 @@ paths:
           type: string
           format: uuid
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnerListingResponse"
         "404":
           description: LISTING_NOT_FOUND
           content:
@@ -2446,7 +2572,7 @@ paths:
         "202":
           description: Accepted
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ImageStatusResponse"
         "401":
@@ -2468,6 +2594,12 @@ paths:
               $ref: "#/components/schemas/UploadUrlRequest"
         required: true
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UploadTicketResponse"
         "400":
           description: "INVALID_IMAGE: not JPEG, PNG or WebP (convert HEIC to JPEG),\
             \ or over 5 242 880 bytes | VALIDATION_FAILED: errors lists each invalid\
@@ -2497,6 +2629,12 @@ paths:
           type: string
           format: uuid
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EvidenceImageView"
         "400":
           description: "INVALID_IMAGE: nothing uploaded, not an image or over the\
             \ limit (now REJECTED)"
@@ -2529,6 +2667,12 @@ paths:
               $ref: "#/components/schemas/UploadEvidenceImageRequest"
         required: true
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UploadTicket"
         "400":
           description: "INVALID_IMAGE: not JPEG, PNG or WebP, or over image.max_bytes\
             \ = 5 242 880 | VALIDATION_FAILED: errors lists each invalid field"
@@ -2561,6 +2705,12 @@ paths:
           type: integer
           format: int32
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CursorPagePartyDisputeView"
         "400":
           description: INVALID_CURSOR
           content:
@@ -2622,7 +2772,7 @@ paths:
         "201":
           description: Created
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/PartyDisputeView"
         "401":
@@ -2646,6 +2796,12 @@ paths:
           type: string
           format: uuid
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyDisputeView"
         "404":
           description: "DISPUTE_NOT_FOUND: unknown or not the one who raised it"
           content:
@@ -2713,7 +2869,7 @@ paths:
         "201":
           description: Created
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/PartyDisputeView"
         "401":
@@ -2741,6 +2897,12 @@ paths:
           type: integer
           format: int32
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CursorPageConversationView"
         "400":
           description: INVALID_CURSOR
           content:
@@ -2771,7 +2933,7 @@ paths:
         "201":
           description: A new conversation was created
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ConversationView"
         "403":
@@ -2841,6 +3003,14 @@ paths:
           type: integer
           format: int32
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MessageView"
         "400":
           description: "VALIDATION_FAILED: both before and after"
           content:
@@ -2884,7 +3054,7 @@ paths:
         "201":
           description: Stored and delivered
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/MessageView"
         "400":
@@ -2958,7 +3128,7 @@ paths:
         "202":
           description: Accepted
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ImageStatusView"
         "401":
@@ -2981,6 +3151,12 @@ paths:
               $ref: "#/components/schemas/ChatImageUploadRequest"
         required: true
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UploadTicket"
         "400":
           description: "INVALID_IMAGE: not JPEG, PNG or WebP (convert HEIC to JPEG),\
             \ or over 5 242 880 bytes | VALIDATION_FAILED: errors lists each invalid\
@@ -3044,7 +3220,7 @@ paths:
         "201":
           description: Created
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/RegistrationResponse"
       security: []
@@ -3085,7 +3261,7 @@ paths:
         "202":
           description: Accepted
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/OtpChallengeResponse"
       security: []
@@ -3103,6 +3279,12 @@ paths:
               $ref: "#/components/schemas/RefreshTokenRequest"
         required: true
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenResponse"
         "401":
           description: INVALID_REFRESH_TOKEN | REFRESH_TOKEN_REUSED (the whole session
             is revoked)
@@ -3136,6 +3318,12 @@ paths:
               $ref: "#/components/schemas/VerifyResetCodeRequest"
         required: true
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasswordResetTokenResponse"
         "422":
           description: OTP_INVALID (remainingAttempts) | OTP_EXPIRED | OTP_ATTEMPTS_EXCEEDED
           content:
@@ -3215,7 +3403,7 @@ paths:
         "202":
           description: Accepted
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/PasswordResetStartedResponse"
       security: []
@@ -3255,6 +3443,12 @@ paths:
               $ref: "#/components/schemas/LoginRequest"
         required: true
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenResponse"
         "400":
           description: "INVALID_PHONE: the identifier is neither an email nor a Vietnamese\
             \ mobile number | VALIDATION_FAILED: errors lists each invalid field"
@@ -3341,6 +3535,12 @@ paths:
               $ref: "#/components/schemas/RenewAreaRequest"
         required: true
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AreaVerificationResponse"
         "403":
           description: "LOCATION_CONSENT_REQUIRED | ACCESS_DENIED: the account is\
             \ not ACTIVE or has no verified phone"
@@ -3414,13 +3614,13 @@ paths:
         "201":
           description: A new area was verified
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/AreaVerificationResponse"
         "200":
           description: An existing area was renewed instead
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/AreaVerificationResponse"
         "403":
@@ -3499,7 +3699,7 @@ paths:
         "201":
           description: The new PROPOSED appointment; the old one is SUPERSEDED
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/AppointmentView"
         "400":
@@ -3550,7 +3750,7 @@ paths:
           description: "NO_SHOW_REPORTED; the other party may contest until contestDeadlineAt\
             \ by opening a NO_SHOW dispute (POST /disputes, moderation plan D5)"
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/AppointmentView"
         "404":
@@ -3590,6 +3790,12 @@ paths:
         description: UUID; resending the same key and body returns the stored response
         required: true
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppointmentView"
         "403":
           description: "ACCESS_DENIED: the proposer cannot decline"
           content:
@@ -3632,6 +3838,12 @@ paths:
         description: UUID; resending the same key and body returns the stored response
         required: true
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppointmentView"
         "403":
           description: "ACCESS_DENIED: the proposer cannot confirm"
           content:
@@ -3674,6 +3886,12 @@ paths:
         description: UUID; resending the same key and body returns the stored response
         required: true
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppointmentView"
         "404":
           description: "APPOINTMENT_NOT_FOUND: unknown or not the caller's"
           content:
@@ -3702,7 +3920,7 @@ paths:
         "200":
           description: OK
           content:
-            '*/*':
+            application/json:
               schema:
                 type: array
                 items:
@@ -3729,7 +3947,7 @@ paths:
         "201":
           description: Created; Location points to the staff list
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/StaffView"
         "400":
@@ -3772,6 +3990,12 @@ paths:
               $ref: "#/components/schemas/StaffTotpResetRequest"
         required: true
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffView"
         "404":
           description: STAFF_NOT_FOUND
           content:
@@ -3810,6 +4034,12 @@ paths:
               $ref: "#/components/schemas/StaffDisableRequest"
         required: true
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffView"
         "404":
           description: STAFF_NOT_FOUND
           content:
@@ -3869,6 +4099,12 @@ paths:
           type: integer
           format: int32
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CursorPageSanctionView"
         "400":
           description: INVALID_CURSOR
           content:
@@ -3923,7 +4159,7 @@ paths:
         "201":
           description: Created
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/SanctionView"
         "401":
@@ -3953,6 +4189,12 @@ paths:
               $ref: "#/components/schemas/ReasonRequest"
         required: true
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SanctionView"
         "400":
           description: "REASON_REQUIRED | VALIDATION_FAILED: errors lists each invalid\
             \ field"
@@ -3998,6 +4240,12 @@ paths:
               $ref: "#/components/schemas/ReassignReportRequest"
         required: true
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportDetail"
         "404":
           description: REPORT_NOT_FOUND
           content:
@@ -4044,6 +4292,12 @@ paths:
               $ref: "#/components/schemas/ReportDecisionRequest"
         required: true
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportDetail"
         "400":
           description: "VALIDATION_FAILED: errors[durationDays] not 1/7/30 or misplaced\
             \ (R24) | REASON_REQUIRED (E1) | VALIDATION_FAILED: errors lists each\
@@ -4104,6 +4358,12 @@ paths:
               $ref: "#/components/schemas/ModerationVersionRequest"
         required: true
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportDetail"
         "404":
           description: REPORT_NOT_FOUND
           content:
@@ -4143,6 +4403,14 @@ paths:
               $ref: "#/components/schemas/BulkReportDecisionRequest"
         required: true
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/QueueItem"
         "400":
           description: "VALIDATION_FAILED: reports from different targets | REASON_REQUIRED\
             \ | VALIDATION_FAILED: errors lists each invalid field"
@@ -4190,6 +4458,12 @@ paths:
           type: string
           format: uuid
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FinanceRefund"
         "404":
           description: REFUND_NOT_FOUND
           content:
@@ -4281,7 +4555,7 @@ paths:
         "201":
           description: The batch (it may be empty); Location points to it
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/PayoutBatch"
         "401":
@@ -4310,6 +4584,12 @@ paths:
           type: string
           format: uuid
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayoutBatch"
         "404":
           description: PAYOUT_BATCH_NOT_FOUND
           content:
@@ -4343,6 +4623,12 @@ paths:
               $ref: "#/components/schemas/DisputeResolutionRequest"
         required: true
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminDisputeView"
         "400":
           description: "REASON_REQUIRED: note blank | VALIDATION_FAILED: errors lists\
             \ each invalid field"
@@ -4403,6 +4689,12 @@ paths:
               $ref: "#/components/schemas/RejectProposalRequest"
         required: true
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminDisputeView"
         "400":
           description: "REASON_REQUIRED | VALIDATION_FAILED: errors lists each invalid\
             \ field"
@@ -4454,6 +4746,12 @@ paths:
               $ref: "#/components/schemas/AddDisputeEvidenceRequest"
         required: true
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminDisputeView"
         "404":
           description: DISPUTE_NOT_FOUND
           content:
@@ -4504,6 +4802,12 @@ paths:
               $ref: "#/components/schemas/ModerationVersionRequest"
         required: true
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminDisputeView"
         "403":
           description: "SAME_OPERATOR_FORBIDDEN: the moderator is a party (E2)"
           content:
@@ -4555,6 +4859,12 @@ paths:
               $ref: "#/components/schemas/ModerationVersionRequest"
         required: true
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminDisputeView"
         "403":
           description: "SAME_OPERATOR_FORBIDDEN: the proposer or a party cannot approve\
             \ (two-person rule)"
@@ -4600,6 +4910,12 @@ paths:
               $ref: "#/components/schemas/TotpEnrollmentRequest"
         required: true
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TotpEnrollmentResponse"
         "401":
           description: "ADMIN_STEP_TOKEN_INVALID: unknown, used or expired token"
           content:
@@ -4633,6 +4949,12 @@ paths:
               $ref: "#/components/schemas/TotpConfirmRequest"
         required: true
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenResponse"
         "401":
           description: "INVALID_CREDENTIALS: wrong code (5 cancel the enrollment)\
             \ | ADMIN_STEP_TOKEN_INVALID"
@@ -4673,6 +4995,12 @@ paths:
               $ref: "#/components/schemas/RefreshTokenRequest"
         required: true
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenResponse"
         "401":
           description: "ADMIN_SESSION_EXPIRED: 30 min without refresh or 8 h after\
             \ sign-in | INVALID_REFRESH_TOKEN | REFRESH_TOKEN_REUSED (the session\
@@ -4707,6 +5035,12 @@ paths:
               $ref: "#/components/schemas/RequiredPasswordChangeRequest"
         required: true
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenResponse"
         "400":
           description: "WEAK_PASSWORD (violations) | PASSWORD_REUSED | VALIDATION_FAILED:\
             \ errors lists each invalid field"
@@ -4756,6 +5090,12 @@ paths:
               $ref: "#/components/schemas/AdminLoginRequest"
         required: true
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenResponse"
         "400":
           description: "VALIDATION_FAILED | INVALID_EMAIL | INVALID_PHONE | VALIDATION_FAILED:\
             \ errors lists each invalid field"
@@ -4812,6 +5152,12 @@ paths:
               $ref: "#/components/schemas/AppealDecisionRequest"
         required: true
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppealDetail"
         "400":
           description: "REASON_REQUIRED: note blank | VALIDATION_FAILED: errors lists\
             \ each invalid field"
@@ -4864,6 +5210,12 @@ paths:
               $ref: "#/components/schemas/ModerationVersionRequest"
         required: true
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppealDetail"
         "403":
           description: "SAME_OPERATOR_FORBIDDEN: issued the sanction"
           content:
@@ -4910,7 +5262,7 @@ paths:
         "200":
           description: OK
           content:
-            '*/*':
+            application/json:
               schema:
                 type: object
                 additionalProperties: {}
@@ -4946,6 +5298,12 @@ paths:
               $ref: "#/components/schemas/EditReviewRequest"
         required: true
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyReviewView"
         "403":
           description: "ACCESS_DENIED: account not ACTIVE"
           content:
@@ -5037,6 +5395,12 @@ paths:
               $ref: "#/components/schemas/RenameAreaRequest"
         required: true
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AreaResponse"
         "404":
           description: "AREA_NOT_FOUND: not one of the caller's areas"
           content:
@@ -5075,6 +5439,12 @@ paths:
           type: string
           format: uuid
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicProfileResponse"
         "404":
           description: USER_NOT_FOUND
           content:
@@ -5108,6 +5478,12 @@ paths:
           type: integer
           format: int32
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CursorPagePublicReviewView"
         "400":
           description: INVALID_CURSOR
           content:
@@ -5141,6 +5517,12 @@ paths:
           type: integer
           format: int32
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CursorPageListingCardResponse"
         "400":
           description: INVALID_CURSOR
           content:
@@ -5158,7 +5540,7 @@ paths:
         "200":
           description: OK
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/TradingGateResponse"
         "401":
@@ -5178,7 +5560,7 @@ paths:
         "200":
           description: OK
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ReputationPanelView"
         "401":
@@ -5206,6 +5588,12 @@ paths:
           type: integer
           format: int32
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CursorPageFavoriteResponse"
         "400":
           description: INVALID_CURSOR
           content:
@@ -5229,7 +5617,7 @@ paths:
         "200":
           description: OK
           content:
-            '*/*':
+            application/json:
               schema:
                 type: array
                 items:
@@ -5259,6 +5647,12 @@ paths:
           type: integer
           format: int32
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CursorPageBlockedUserResponse"
         "400":
           description: INVALID_CURSOR
           content:
@@ -5284,7 +5678,7 @@ paths:
         "200":
           description: OK
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/BadgeCounts"
         "401":
@@ -5308,6 +5702,12 @@ paths:
           type: string
           format: uuid
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransactionDetail"
         "404":
           description: "TRANSACTION_NOT_FOUND: unknown or not the caller's"
           content:
@@ -5335,6 +5735,12 @@ paths:
           type: string
           format: uuid
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReviewContextView"
         "404":
           description: "TRANSACTION_NOT_FOUND: unknown or not the caller's"
           content:
@@ -5362,6 +5768,12 @@ paths:
           type: string
           format: uuid
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentOptions"
         "404":
           description: "TRANSACTION_NOT_FOUND: unknown or not the caller's"
           content:
@@ -5507,6 +5919,12 @@ paths:
           - string
           - "null"
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListingPageResponse"
         "400":
           description: "VALIDATION_FAILED: minPrice above maxPrice, unknown category\
             \ or sort, no center | INVALID_RANGE | INVALID_CURSOR"
@@ -5530,6 +5948,12 @@ paths:
           type: string
           format: uuid
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SanctionView"
         "404":
           description: "SANCTION_NOT_FOUND: unknown, someone else's, or not the one\
             \ the appeal token names"
@@ -5554,7 +5978,7 @@ paths:
         "200":
           description: OK
           content:
-            '*/*':
+            application/json:
               schema:
                 type: array
                 items:
@@ -5576,7 +6000,7 @@ paths:
         "200":
           description: OK
           content:
-            '*/*':
+            application/json:
               schema:
                 type: array
                 items:
@@ -5607,6 +6031,12 @@ paths:
           type: integer
           format: int32
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CursorPageMyReportView"
         "400":
           description: INVALID_CURSOR
           content:
@@ -5641,7 +6071,7 @@ paths:
         "200":
           description: OK
           content:
-            '*/*':
+            application/json:
               schema:
                 type: array
                 items:
@@ -5683,7 +6113,7 @@ paths:
         "200":
           description: OK
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/CursorPagePaymentHistoryItem"
         "401":
@@ -5707,6 +6137,12 @@ paths:
           type: string
           format: uuid
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentDetail"
         "404":
           description: "PAYMENT_NOT_FOUND: unknown or not the caller's"
           content:
@@ -5738,6 +6174,12 @@ paths:
           type: integer
           format: int32
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CursorPageNotificationView"
         "400":
           description: INVALID_CURSOR
           content:
@@ -5833,6 +6275,12 @@ paths:
           - boolean
           - "null"
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MapResponse"
         "400":
           description: "VALIDATION_FAILED: viewport or zoom"
           content:
@@ -5851,7 +6299,7 @@ paths:
         "200":
           description: OK
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/PostingEligibilityResponse"
         "401":
@@ -5895,6 +6343,12 @@ paths:
           type: integer
           format: int32
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyListingsResponse"
         "400":
           description: "INVALID_CURSOR | VALIDATION_FAILED: unknown status"
           content:
@@ -5921,6 +6375,12 @@ paths:
           type: string
           format: uuid
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImageStatusResponse"
         "404":
           description: "IMAGE_NOT_FOUND: not one of the caller's images"
           content:
@@ -5982,6 +6442,12 @@ paths:
           - string
           - "null"
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListingPageResponse"
         "400":
           description: "VALIDATION_FAILED: no center (field center) or bad values\
             \ | INVALID_RANGE: rangeLevel | INVALID_CURSOR: reload from the first\
@@ -6005,6 +6471,12 @@ paths:
           type: string
           format: uuid
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EvidenceImageView"
         "404":
           description: "IMAGE_NOT_FOUND: not one of the caller's photos"
           content:
@@ -6031,6 +6503,12 @@ paths:
           type: string
           format: uuid
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyDisputeView"
         "404":
           description: "DISPUTE_NOT_FOUND: unknown or not a party"
           content:
@@ -6058,6 +6536,12 @@ paths:
           type: string
           format: uuid
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConversationView"
         "404":
           description: "CONVERSATION_NOT_FOUND: unknown, or not a member"
           content:
@@ -6087,6 +6571,12 @@ paths:
           type: integer
           format: int64
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SyncResult"
         "400":
           description: "INVALID_CURSOR: the checkpoint is above the newest message"
           content:
@@ -6115,6 +6605,12 @@ paths:
           type: string
           format: uuid
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImageStatusView"
         "404":
           description: "IMAGE_NOT_FOUND: not a member, or not sent yet"
           content:
@@ -6137,7 +6633,7 @@ paths:
         "200":
           description: OK
           content:
-            '*/*':
+            application/json:
               schema:
                 type: array
                 items:
@@ -6153,7 +6649,7 @@ paths:
         "200":
           description: OK
           content:
-            '*/*':
+            application/json:
               schema:
                 type: array
                 items:
@@ -6174,7 +6670,7 @@ paths:
         "200":
           description: OK
           content:
-            '*/*':
+            application/json:
               schema:
                 type: array
                 items:
@@ -6220,6 +6716,12 @@ paths:
           type: integer
           format: int32
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CursorPageAdminUserResponse"
         "400":
           description: INVALID_CURSOR
           content:
@@ -6246,6 +6748,12 @@ paths:
           type: string
           format: uuid
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminUserResponse"
         "404":
           description: USER_NOT_FOUND
           content:
@@ -6274,6 +6782,12 @@ paths:
           type: string
           format: uuid
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User360"
         "404":
           description: USER_NOT_FOUND
           content:
@@ -6321,6 +6835,12 @@ paths:
           - WEEK
           - MONTH
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatisticsReport"
         "400":
           description: "INVALID_STATISTICS_RANGE: from after to or more than 366 days\
             \ | VALIDATION_FAILED"
@@ -6345,7 +6865,7 @@ paths:
         "200":
           description: OK
           content:
-            '*/*':
+            application/json:
               schema:
                 type: array
                 items:
@@ -6408,6 +6928,12 @@ paths:
           type: integer
           format: int32
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CursorPageQueueItem"
         "400":
           description: INVALID_CURSOR
           content:
@@ -6435,6 +6961,12 @@ paths:
           type: string
           format: uuid
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportDetail"
         "404":
           description: REPORT_NOT_FOUND
           content:
@@ -6472,6 +7004,12 @@ paths:
           type: integer
           format: int32
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CursorPageFinanceRefund"
         "400":
           description: "VALIDATION_FAILED: unknown status"
           content:
@@ -6497,6 +7035,12 @@ paths:
         schema:
           type: string
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayoutBatch"
         "404":
           description: PAYOUT_BATCH_NOT_FOUND
           content:
@@ -6522,6 +7066,12 @@ paths:
         schema:
           type: string
       responses:
+        "200":
+          description: OK
+          content:
+            text/csv:
+              schema:
+                type: string
         "404":
           description: PAYOUT_BATCH_NOT_FOUND
           content:
@@ -6558,6 +7108,12 @@ paths:
           type: integer
           format: int32
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CursorPageFinancePayment"
         "400":
           description: "VALIDATION_FAILED: unknown status"
           content:
@@ -6616,6 +7172,12 @@ paths:
           type: integer
           format: int32
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CursorPageAdminDisputeView"
         "400":
           description: INVALID_CURSOR
           content:
@@ -6643,6 +7205,12 @@ paths:
           type: string
           format: uuid
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminDisputeView"
         "404":
           description: DISPUTE_NOT_FOUND
           content:
@@ -6670,6 +7238,14 @@ paths:
           type: string
           format: uuid
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TranscriptLine"
         "404":
           description: DISPUTE_NOT_FOUND
           content:
@@ -6736,6 +7312,12 @@ paths:
           type: integer
           format: int32
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CursorPageAuditEntryView"
         "400":
           description: "INVALID_CURSOR | VALIDATION_FAILED: malformed actorId or time"
           content:
@@ -6777,6 +7359,12 @@ paths:
           type: integer
           format: int32
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CursorPageAppealView"
         "400":
           description: INVALID_CURSOR
           content:
@@ -6803,6 +7391,12 @@ paths:
           type: string
           format: uuid
       responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppealDetail"
         "404":
           description: APPEAL_NOT_FOUND
           content:
@@ -6824,7 +7418,7 @@ paths:
         "200":
           description: OK
           content:
-            '*/*':
+            application/json:
               schema:
                 type: object
                 additionalProperties: {}
@@ -6850,7 +7444,7 @@ paths:
         "200":
           description: OK
           content:
-            '*/*':
+            application/json:
               schema:
                 type: object
                 additionalProperties:
@@ -11243,6 +11837,9 @@ components:
         \ (ACCOUNT_SUSPENDED / ACCOUNT_BANNED), nextAllowedAt (NAME_CHANGE_TOO_SOON),\
         \ blockers (ACCOUNT_DELETION_BLOCKED)."
       properties:
+        type:
+          type: string
+          example: https://nearby.uit.edu.vn/problems/otp-invalid
         title:
           type: string
           example: Unprocessable Content
@@ -11257,9 +11854,9 @@ components:
           items:
             type: object
             properties:
-              message:
-                type: string
               field:
+                type: string
+              message:
                 type: string
         detail:
           type: string
@@ -11271,9 +11868,6 @@ components:
           type: integer
           format: int32
           example: 422
-        type:
-          type: string
-          example: https://nearby.uit.edu.vn/problems/otp-invalid
       required:
       - code
       - status

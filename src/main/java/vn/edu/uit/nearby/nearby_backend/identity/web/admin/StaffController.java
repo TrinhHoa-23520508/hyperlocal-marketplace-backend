@@ -67,6 +67,7 @@ public class StaffController {
 	@Operation(operationId = "adminChangeStaffRoles",
 			summary = "Replace the roles; the account's admin-web sessions end (plan R17)")
 	@PutMapping("/{staffId}/roles")
+	@ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
 	@ApiResponse(responseCode = "404", description = "STAFF_NOT_FOUND")
 	@ApiResponse(responseCode = "409", description = "LAST_SUPER_ADMIN: the last active SUPER_ADMIN keeps the role")
 	public StaffView changeRoles(@PathVariable UUID staffId, @Valid @RequestBody StaffRolesRequest request) {
@@ -75,6 +76,7 @@ public class StaffController {
 
 	@Operation(operationId = "adminDisableStaff", summary = "Disable an admin account; its sessions end")
 	@PostMapping("/{staffId}/disable")
+	@ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
 	@ApiResponse(responseCode = "404", description = "STAFF_NOT_FOUND")
 	@ApiResponse(responseCode = "409",
 			description = "STAFF_STATUS_CONFLICT: not ACTIVE | LAST_SUPER_ADMIN: the last active SUPER_ADMIN")
@@ -85,6 +87,7 @@ public class StaffController {
 	@Operation(operationId = "adminResetStaffTotp",
 			summary = "Forget the authenticator; the next sign-in enrols a new one, sessions end")
 	@PostMapping("/{staffId}/reset-totp")
+	@ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
 	@ApiResponse(responseCode = "404", description = "STAFF_NOT_FOUND")
 	public StaffView resetTotp(@PathVariable UUID staffId, @Valid @RequestBody StaffTotpResetRequest request) {
 		return staff.resetTotp(CurrentUser.requireId(), staffId, request.reason());

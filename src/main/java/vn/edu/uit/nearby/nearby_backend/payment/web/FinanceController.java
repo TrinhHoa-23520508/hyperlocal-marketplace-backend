@@ -58,6 +58,7 @@ public class FinanceController {
 
 	@Operation(operationId = "adminListPayments", summary = "All payments, newest first, optionally by status (W08)")
 	@GetMapping("/payments")
+	@ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
 	@ApiResponse(responseCode = "400", description = "VALIDATION_FAILED: unknown status")
 	public CursorPage<FinancePayment> payments(@RequestParam(required = false) @Nullable String status,
 			@RequestParam(required = false) @Nullable String cursor,
@@ -68,6 +69,7 @@ public class FinanceController {
 	@Operation(operationId = "adminListRefunds",
 			summary = "Refunds, newest first; status=REFUND_FAILED is the Finance task list (FR-PM-08)")
 	@GetMapping("/refunds")
+	@ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
 	@ApiResponse(responseCode = "400", description = "VALIDATION_FAILED: unknown status")
 	public CursorPage<FinanceRefund> refunds(@RequestParam(required = false) @Nullable String status,
 			@RequestParam(required = false) @Nullable String cursor,
@@ -80,6 +82,7 @@ public class FinanceController {
 	@Idempotent
 	@Parameter(name = HeaderNames.IDEMPOTENCY_KEY, in = ParameterIn.HEADER, required = true, description = KEY)
 	@PostMapping("/refunds/{refundId}/retry")
+	@ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
 	@ApiResponse(responseCode = "404", description = "REFUND_NOT_FOUND")
 	@ApiResponse(responseCode = "409", description = "PAYMENT_STATUS_CONFLICT: the refund is not REFUND_FAILED")
 	public FinanceRefund retryRefund(@PathVariable UUID refundId,
@@ -100,6 +103,7 @@ public class FinanceController {
 
 	@Operation(operationId = "adminGetPayoutBatch", summary = "One payout batch with its masked lines")
 	@GetMapping("/payouts/batches/{batchRef}")
+	@ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
 	@ApiResponse(responseCode = "404", description = "PAYOUT_BATCH_NOT_FOUND")
 	public PayoutBatch batch(@PathVariable String batchRef) {
 		return finance.payoutBatch(batchRef);
@@ -107,6 +111,7 @@ public class FinanceController {
 
 	@Operation(operationId = "adminExportPayoutBatch", summary = "The batch as CSV, account numbers masked")
 	@GetMapping(value = "/payouts/batches/{batchRef}/csv", produces = "text/csv")
+	@ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
 	@ApiResponse(responseCode = "404", description = "PAYOUT_BATCH_NOT_FOUND")
 	public ResponseEntity<String> batchCsv(@PathVariable String batchRef) {
 		return ResponseEntity.ok()
@@ -120,6 +125,7 @@ public class FinanceController {
 	@Idempotent
 	@Parameter(name = HeaderNames.IDEMPOTENCY_KEY, in = ParameterIn.HEADER, required = true, description = KEY)
 	@PostMapping("/payouts/batches/{batchRef}/mark-paid")
+	@ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
 	@ApiResponse(responseCode = "404", description = "PAYOUT_BATCH_NOT_FOUND")
 	public PayoutBatch markPaid(@PathVariable String batchRef,
 			@RequestHeader(HeaderNames.IDEMPOTENCY_KEY) UUID idempotencyKey) {

@@ -49,6 +49,7 @@ public class PayoutAccountController {
 			summary = "Save or change my payout account; needs the password; payouts wait 24 h after a change "
 					+ "(UC-PM-02)")
 	@PutMapping(ApiPaths.PAYOUT_ACCOUNT)
+	@ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
 	@ApiResponse(responseCode = "400",
 			description = "CURRENT_PASSWORD_INVALID | INVALID_BANK: bankBin | "
 					+ "INVALID_ACCOUNT_NUMBER | VALIDATION_FAILED: accountHolderName")

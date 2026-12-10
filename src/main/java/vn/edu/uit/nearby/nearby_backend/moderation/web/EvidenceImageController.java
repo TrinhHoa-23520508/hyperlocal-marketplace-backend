@@ -38,6 +38,7 @@ public class EvidenceImageController {
 	@Operation(operationId = "requestEvidenceImageUpload",
 			summary = "A presigned PUT URL under the private evidence-incoming/ prefix")
 	@PostMapping("/upload-url")
+	@ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
 	@ApiResponse(responseCode = "400",
 			description = "INVALID_IMAGE: not JPEG, PNG or WebP, or over image.max_bytes = 5 242 880")
 	public UploadTicket requestUploadUrl(@Valid @RequestBody UploadEvidenceImage request) {
@@ -47,6 +48,7 @@ public class EvidenceImageController {
 	@Operation(operationId = "completeEvidenceImageUpload",
 			summary = "Upload done: the photo is checked and cleaned now; READY or REJECTED. Safe to repeat.")
 	@PostMapping("/{imageId}/complete")
+	@ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
 	@ApiResponse(responseCode = "400",
 			description = "INVALID_IMAGE: nothing uploaded, not an image or over the limit (now REJECTED)")
 	@ApiResponse(responseCode = "404", description = "IMAGE_NOT_FOUND: not one of the caller's photos")
@@ -56,6 +58,7 @@ public class EvidenceImageController {
 
 	@Operation(operationId = "getEvidenceImage", summary = "Status and a short-lived link of one of my photos")
 	@GetMapping("/{imageId}")
+	@ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
 	@ApiResponse(responseCode = "404", description = "IMAGE_NOT_FOUND: not one of the caller's photos")
 	public EvidenceImageView status(@PathVariable UUID imageId) {
 		return images.view(CurrentUser.requireId(), imageId);

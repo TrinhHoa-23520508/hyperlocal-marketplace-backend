@@ -46,6 +46,7 @@ public class AppointmentController {
 	@Parameter(name = HeaderNames.IDEMPOTENCY_KEY, in = ParameterIn.HEADER, required = true,
 			description = TransactionController.IDEMPOTENCY_KEY_DESCRIPTION)
 	@PostMapping("/{appointmentId}/confirm")
+	@ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
 	@ApiResponse(responseCode = "403", description = "ACCESS_DENIED: the proposer cannot confirm")
 	@ApiResponse(responseCode = "404", description = NOT_FOUND)
 	@ApiResponse(responseCode = "409", description = "INVALID_APPOINTMENT_STATE | TRANSACTION_NOT_ACCEPTED")
@@ -58,6 +59,7 @@ public class AppointmentController {
 	@Parameter(name = HeaderNames.IDEMPOTENCY_KEY, in = ParameterIn.HEADER, required = true,
 			description = TransactionController.IDEMPOTENCY_KEY_DESCRIPTION)
 	@PostMapping("/{appointmentId}/decline")
+	@ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
 	@ApiResponse(responseCode = "403", description = "ACCESS_DENIED: the proposer cannot decline")
 	@ApiResponse(responseCode = "404", description = NOT_FOUND)
 	@ApiResponse(responseCode = "409", description = "INVALID_APPOINTMENT_STATE")
@@ -88,6 +90,7 @@ public class AppointmentController {
 	@Parameter(name = HeaderNames.IDEMPOTENCY_KEY, in = ParameterIn.HEADER, required = true,
 			description = TransactionController.IDEMPOTENCY_KEY_DESCRIPTION)
 	@PostMapping("/{appointmentId}/cancel")
+	@ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
 	@ApiResponse(responseCode = "404", description = NOT_FOUND)
 	@ApiResponse(responseCode = "409", description = "INVALID_APPOINTMENT_STATE")
 	public AppointmentView cancel(@PathVariable UUID appointmentId) {
