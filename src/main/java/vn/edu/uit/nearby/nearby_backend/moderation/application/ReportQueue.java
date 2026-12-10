@@ -5,7 +5,6 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -13,6 +12,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
@@ -398,14 +398,8 @@ public class ReportQueue {
 	}
 
 	private Map<UUID, String> namesOf(Collection<Report> page) {
-		Set<UUID> ids = new HashSet<>();
-		page.forEach(report -> {
-			ids.add(report.getTargetUserId());
-			ids.add(report.getReporterId());
-		});
-		Map<UUID, String> names = new HashMap<>();
-		users.summariesOf(ids).forEach((id, summary) -> names.put(id, summary.displayName()));
-		return names;
+		return users.displayNamesOf(
+				page.stream().flatMap(report -> Stream.of(report.getTargetUserId(), report.getReporterId())).toList());
 	}
 
 	private static QueueItem itemOf(Report report, Map<Short, ReportReason> catalogue, Map<UUID, String> names) {

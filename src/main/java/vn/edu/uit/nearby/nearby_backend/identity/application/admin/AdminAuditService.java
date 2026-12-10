@@ -17,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
 import vn.edu.uit.nearby.nearby_backend.identity.AdminAudit;
 import vn.edu.uit.nearby.nearby_backend.identity.AuditRecord;
+import vn.edu.uit.nearby.nearby_backend.identity.UserSummaries;
 import vn.edu.uit.nearby.nearby_backend.identity.domain.AuditAction;
 import vn.edu.uit.nearby.nearby_backend.identity.infrastructure.AuditLogFilter;
 import vn.edu.uit.nearby.nearby_backend.identity.infrastructure.AuditLogStore;
@@ -46,13 +47,17 @@ public class AdminAuditService implements AdminAudit {
 
 	private final UserRoleStore userRoles;
 
+	private final UserSummaries users;
+
 	private final JsonMapper jsonMapper;
 
 	private final Clock clock;
 
-	public AdminAuditService(AuditLogStore auditLog, UserRoleStore userRoles, JsonMapper jsonMapper, Clock clock) {
+	public AdminAuditService(AuditLogStore auditLog, UserRoleStore userRoles, UserSummaries users,
+			JsonMapper jsonMapper, Clock clock) {
 		this.auditLog = auditLog;
 		this.userRoles = userRoles;
+		this.users = users;
 		this.jsonMapper = jsonMapper;
 		this.clock = clock;
 	}
@@ -78,7 +83,9 @@ public class AdminAuditService implements AdminAudit {
 			@Nullable Integer requestedLimit) {
 		int limit = CursorPage.clampLimit(requestedLimit);
 		AuditPosition after = AuditCursor.decode(cursor).orElse(null);
-		List<AuditEntryView> rows = auditLog.page(filter, after, limit + 1).stream().map(this::view).toList();
+		List<AuditRow> fetched = auditLog.page(filter, after, limit + 1);
+		Map<UUID, String> actorNames = users.displayNamesOf(fetched.stream().map(AuditRow::actorId).toList());
+		List<AuditEntryView> rows = fetched.stream().map(row -> view(row, actorNames)).toList();
 		return AuditCursor.page(rows, limit);
 	}
 
@@ -107,10 +114,11 @@ public class AdminAuditService implements AdminAudit {
 		return json == null ? null : jsonMapper.readValue(json, Map.class);
 	}
 
-	private AuditEntryView view(AuditRow row) {
-		return new AuditEntryView(row.id(), row.createdAt(), row.actorId(), row.actorRoles(), row.action(),
-				row.targetType(), row.targetId(), map(row.before()), map(row.after()), row.reason(), row.ip(),
-				row.userAgent(), row.requestId());
+	private AuditEntryView view(AuditRow row, Map<UUID, String> actorNames) {
+		UUID actorId = row.actorId();
+		return new AuditEntryView(row.id(), row.createdAt(), actorId, actorId == null ? null : actorNames.get(actorId),
+				row.actorRoles(), row.action(), row.targetType(), row.targetId(), map(row.before()), map(row.after()),
+				row.reason(), row.ip(), row.userAgent(), row.requestId());
 	}
 
 }

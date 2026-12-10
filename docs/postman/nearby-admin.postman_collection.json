@@ -787,7 +787,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('200', () => pm.response.to.have.status(200));",
-                  "pm.test('four rows', () => pm.expect(pm.response.json().items.length).to.eql(4));"
+                  "pm.test('four rows', () => pm.expect(pm.response.json().items.length).to.eql(4));",
+                  "pm.test(\"Rows carry actorName (BG-1)\", () => pm.response.json().items.forEach(row => pm.expect(row).to.have.property(\"actorName\")));"
                 ]
               }
             }

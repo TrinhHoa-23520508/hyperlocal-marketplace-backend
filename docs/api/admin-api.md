@@ -6,6 +6,7 @@ This is the contract of the R1 Admin Console backend (SRS "Admin Console và n�
 
 | Date | Change | What the client must do |
 |---|---|---|
+| 2026-12-09 | Additive (BG-1): W15 audit rows carry `actorName`, the acting account's display name; null for SYSTEM (`actorId = null`) and for an unknown account | Show the name in the "Người" column, the id on hover |
 | 2026-12-07 | Additive: `GET /api/v1/admin/staff/assignees` (MODERATOR or SUPER_ADMIN) lists the active staff a report or dispute can be reassigned to, `[{id, displayName}]` sorted by name (UI-G2) | W03 / W07 reassign dialog: pick from this list |
 | 2026-12-02 | Every `/api/v1/admin/**` endpoint outside `/api/v1/admin/auth/**` needs an **admin-web session**: a token from `POST /admin/auth/login` (claims `client = ADMIN_WEB`, `mfa = true`). An ADMIN token from `POST /auth/login` issued before this change gets `403 ADMIN_SESSION_REQUIRED`; tokens from `POST /auth/login` issued now carry only role `USER` and get `403 ACCESS_DENIED` (plan D16) | Sign in on W01 through `/admin/auth/login` with the TOTP code |
 | 2026-12-02 | Permissions per screen group (`tab:perm-admin`): `/admin/payments`, `/admin/refunds/**`, `/admin/payouts/**` need FINANCE or SUPER_ADMIN (register PM-W2); `GET /admin/users`, `GET /admin/users/{id}` need MODERATOR or SUPER_ADMIN; `POST /admin/users/{id}/lock|suspend|unlock` need MODERATOR or SUPER_ADMIN. Every existing ADMIN account became SUPER_ADMIN (V21) | Show the menu from the `adminRoles` claim; hide what the roles do not allow; a `403 ACCESS_DENIED` means "no permission" |
@@ -142,7 +143,7 @@ Every command writes one audit row (`STAFF_CREATED`, `STAFF_ROLES_CHANGED`, `STA
 
 | Step | Screen / action | API | Success | Errors and UI |
 |---|---|---|---|---|
-| 1 | Filters: actor id, action, target type + id, from / to | `GET /admin/audit-log?actorId=&action=&targetType=&targetId=&from=&to=&limit=20` | Rows newest first `{id, createdAt, actorId, actorRoles, action, targetType, targetId, before, after, reason, ip, userAgent, requestId}`; `actorId = null` is SYSTEM | `400 VALIDATION_FAILED` (bad UUID/time) |
+| 1 | Filters: actor id, action, target type + id, from / to | `GET /admin/audit-log?actorId=&action=&targetType=&targetId=&from=&to=&limit=20` | Rows newest first `{id, createdAt, actorId, actorName, actorRoles, action, targetType, targetId, before, after, reason, ip, userAgent, requestId}`; `actorId = null` is SYSTEM | `400 VALIDATION_FAILED` (bad UUID/time) |
 | 2 | "Tải thêm" | same with `cursor=nextCursor` | Append | `400 INVALID_CURSOR`: restart |
 
 `from` is inclusive, `to` exclusive (ISO-8601 instants). Rows cannot be changed or deleted by anyone; they disappear after 12 months (`audit.retention_months`). Show `before`/`after` as a field diff.
@@ -230,7 +231,8 @@ Bodies `{ "roles": ["FINANCE"] }`, `{ "reason": "Left the company" }` (required,
 Query: `actorId` (UUID), `action`, `targetType`, `targetId`, `from`, `to` (ISO-8601 instants), `cursor`, `limit` (default 20, max 100). Row example:
 
 ```json
-{ "id": 1042, "createdAt": "2026-12-02T03:05:11.123Z", "actorId": "0b6e...", "actorRoles": "SUPER_ADMIN",
+{ "id": 1042, "createdAt": "2026-12-02T03:05:11.123Z", "actorId": "0b6e...", "actorName": "Trần Quản Trị",
+  "actorRoles": "SUPER_ADMIN",
   "action": "STAFF_ROLES_CHANGED", "targetType": "STAFF", "targetId": "6f1c...",
   "before": { "roles": ["MODERATOR"] }, "after": { "roles": ["FINANCE"] }, "reason": null,
   "ip": "203.0.113.7", "userAgent": "Mozilla/5.0 ...", "requestId": "req-staff-1" }

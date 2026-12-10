@@ -1226,7 +1226,11 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Rows name the buyer and the seller (BG-1)\", () => pm.response.json().items.forEach(row => {",
+                  "  pm.expect(row).to.have.property(\"buyerName\");",
+                  "  pm.expect(row).to.have.property(\"sellerName\");",
+                  "}));"
                 ]
               }
             }
@@ -1322,6 +1326,60 @@
                 "exec": [
                   "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
                   "pm.collectionVariables.set(\"batchRef\", pm.response.json().batchRef);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Payout batches, newest first (BG-3)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/payouts/batches?limit=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "payouts",
+                "batches"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": "W08 batch history. Follow nextCursor while hasMore. A batch is settled when processingCount is 0.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "const page = pm.response.json();",
+                  "pm.test(\"Newest first with counts by status\", () => {",
+                  "  const times = page.items.map(b => b.createdAt);",
+                  "  pm.expect([...times].sort().reverse()).to.eql(times);",
+                  "  page.items.forEach(b => pm.expect(b.payoutCount).to.be.at.least(b.processingCount + b.paidCount + b.failedCount));",
+                  "});"
                 ]
               }
             }

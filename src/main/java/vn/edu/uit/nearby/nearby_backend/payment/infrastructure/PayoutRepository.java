@@ -8,6 +8,7 @@ import java.util.UUID;
 
 import jakarta.persistence.LockModeType;
 
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -41,6 +42,30 @@ public interface PayoutRepository extends JpaRepository<Payout, UUID> {
 	List<Payout> findLockedByBatchRef(@Param("batchRef") String batchRef);
 
 	List<Payout> findByBatchRefOrderById(String batchRef);
+
+	String BATCH_TOTALS = """
+			SELECT new vn.edu.uit.nearby.nearby_backend.payment.infrastructure.PayoutBatchTotals(
+			    p.batchRef, p.batchedAt, count(p), sum(p.amount),
+			    sum(CASE WHEN p.status = vn.edu.uit.nearby.nearby_backend.payment.domain.PayoutStatus.PROCESSING
+			        THEN 1L ELSE 0L END),
+			    sum(CASE WHEN p.status = vn.edu.uit.nearby.nearby_backend.payment.domain.PayoutStatus.PAID
+			        THEN 1L ELSE 0L END),
+			    sum(CASE WHEN p.status = vn.edu.uit.nearby.nearby_backend.payment.domain.PayoutStatus.FAILED
+			        THEN 1L ELSE 0L END))
+			FROM Payout p
+			""";
+
+	String NEWEST_BATCHES_FIRST = " GROUP BY p.batchRef, p.batchedAt ORDER BY p.batchedAt DESC, p.batchRef DESC";
+
+	@Query(BATCH_TOTALS + "WHERE p.batchRef IS NOT NULL" + NEWEST_BATCHES_FIRST)
+	List<PayoutBatchTotals> findBatchTotals(Pageable page);
+
+	@Query(BATCH_TOTALS + """
+			WHERE p.batchRef IS NOT NULL
+			  AND (p.batchedAt < :batchedAt OR (p.batchedAt = :batchedAt AND p.batchRef < :batchRef))
+			""" + NEWEST_BATCHES_FIRST)
+	List<PayoutBatchTotals> findBatchTotalsAfter(@Param("batchedAt") Instant batchedAt,
+			@Param("batchRef") String batchRef, Pageable page);
 
 	List<Payout> findBySellerIdAndStatus(UUID sellerId, PayoutStatus status);
 

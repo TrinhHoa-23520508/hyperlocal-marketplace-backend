@@ -513,7 +513,7 @@ class PaymentMoneyIntegrationTests extends PaymentTestSupport {
 		}
 
 		@Test
-		@DisplayName("PD-8: six failed attempts -> REFUND_FAILED for Finance; Finance retries -> REFUNDED")
+		@DisplayName("PD-8: six failed attempts -> REFUND_FAILED for Finance, with the buyer (BG-1); Finance retries -> REFUNDED")
 		void outOfAttempts() {
 			refunds.attemptDue(Instant.now().plus(Duration.ofDays(1)));
 			Payment payment = held();
@@ -533,9 +533,11 @@ class PaymentMoneyIntegrationTests extends PaymentTestSupport {
 				.param("id", payment.getId())
 				.query(UUID.class)
 				.single();
-			assertThat(finance.refunds("REFUND_FAILED", null, 100).items())
-				.anySatisfy(refund -> assertThat(refund.refundId()).isEqualTo(refundId));
-			finance.retryRefund(refundId, UUID.randomUUID());
+			assertThat(finance.refunds("REFUND_FAILED", null, 100).items()).anySatisfy(refund -> {
+				assertThat(refund.refundId()).isEqualTo(refundId);
+				assertThat(refund.buyerId()).as("BG-1: the refund names its payer").isEqualTo(payment.getPayerId());
+			});
+			assertThat(finance.retryRefund(refundId, UUID.randomUUID()).buyerId()).isEqualTo(payment.getPayerId());
 			refunds.attemptDue(Instant.now());
 			assertThat(paymentStatus(payment.getId())).isEqualTo("REFUNDED");
 			assertCode(() -> finance.retryRefund(UUID.randomUUID(), UUID.randomUUID()), "REFUND_NOT_FOUND");

@@ -35,6 +35,14 @@ public interface FinanceOperations {
 	FinanceRefund retryRefund(UUID refundId, UUID financeUserId);
 
 	/**
+	 * The payout batches, newest first (BG-3), so a batch is found again after the page
+	 * that created it is closed.
+	 * @throws vn.edu.uit.nearby.nearby_backend.shared.error.InvalidRequestException
+	 * {@code INVALID_CURSOR}
+	 */
+	CursorPage<PayoutBatchSummary> payoutBatches(@Nullable String cursor, @Nullable Integer limit);
+
+	/**
 	 * Collects every PENDING payout that is due, whose seller has a payout account past
 	 * its 24-hour lock, into one manual batch (PROCESSING).
 	 */
@@ -56,15 +64,32 @@ public interface FinanceOperations {
 	 */
 	void markPayoutFailed(UUID payoutId, String reason, UUID financeUserId);
 
-	record FinancePayment(UUID paymentId, UUID transactionId, UUID buyerId, UUID sellerId, String method, String status,
-			@Nullable String provider, long amount, long fee, long total, @Nullable String gatewayOrderId,
-			@Nullable String gatewayTxnId, Instant createdAt) {
+	/**
+	 * @param buyerName null for an unknown account (BG-1)
+	 * @param sellerName null for an unknown account (BG-1)
+	 */
+	record FinancePayment(UUID paymentId, UUID transactionId, UUID buyerId, @Nullable String buyerName, UUID sellerId,
+			@Nullable String sellerName, String method, String status, @Nullable String provider, long amount, long fee,
+			long total, @Nullable String gatewayOrderId, @Nullable String gatewayTxnId, Instant createdAt) {
 
 	}
 
-	record FinanceRefund(UUID refundId, UUID paymentId, UUID transactionId, long amount, String reason, String status,
-			int attemptCount, @Nullable Instant nextRetryAt, @Nullable String lastError, @Nullable UUID requestedBy,
-			Instant createdAt) {
+	/**
+	 * @param buyerId the payer of the refunded payment, who receives the refund (BG-1)
+	 * @param buyerName null for an unknown account
+	 */
+	record FinanceRefund(UUID refundId, UUID paymentId, UUID transactionId, @Nullable UUID buyerId,
+			@Nullable String buyerName, long amount, String reason, String status, int attemptCount,
+			@Nullable Instant nextRetryAt, @Nullable String lastError, @Nullable UUID requestedBy, Instant createdAt) {
+
+	}
+
+	/**
+	 * One payout batch in the W08 list (BG-3); the counts are the payouts that still
+	 * belong to it, by status (a retried payout leaves its batch).
+	 */
+	record PayoutBatchSummary(String batchRef, Instant createdAt, int payoutCount, long totalAmount,
+			int processingCount, int paidCount, int failedCount) {
 
 	}
 

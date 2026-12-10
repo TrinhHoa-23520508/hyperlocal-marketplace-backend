@@ -10,17 +10,20 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.stream.Stream;
 import java.util.stream.Collectors;
 
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import vn.edu.uit.nearby.nearby_backend.identity.AdminAudit;
 import vn.edu.uit.nearby.nearby_backend.identity.AuditRecord;
+import vn.edu.uit.nearby.nearby_backend.identity.UserSummaries;
 import vn.edu.uit.nearby.nearby_backend.payment.FinanceOperations;
 import vn.edu.uit.nearby.nearby_backend.payment.PayoutFailed;
 import vn.edu.uit.nearby.nearby_backend.payment.domain.Payment;
@@ -31,6 +34,7 @@ import vn.edu.uit.nearby.nearby_backend.payment.domain.Refund;
 import vn.edu.uit.nearby.nearby_backend.payment.domain.account.PayoutAccount;
 import vn.edu.uit.nearby.nearby_backend.payment.infrastructure.PaymentListRepository;
 import vn.edu.uit.nearby.nearby_backend.payment.infrastructure.PaymentRepository;
+import vn.edu.uit.nearby.nearby_backend.payment.infrastructure.PayoutBatchTotals;
 import vn.edu.uit.nearby.nearby_backend.payment.infrastructure.PayoutAccountRepository;
 import vn.edu.uit.nearby.nearby_backend.payment.infrastructure.PayoutRepository;
 import vn.edu.uit.nearby.nearby_backend.payment.infrastructure.RefundRepository;
@@ -78,9 +82,11 @@ public class FinanceService implements FinanceOperations {
 
 	private final AdminAudit audit;
 
+	private final UserSummaries users;
+
 	FinanceService(PaymentRepository payments, RefundRepository refunds, PayoutRepository payouts,
 			PayoutAccountRepository accounts, PaymentListRepository lists, RefundService refundService,
-			PaymentBook book, ApplicationEventPublisher events, AdminAudit audit) {
+			PaymentBook book, ApplicationEventPublisher events, AdminAudit audit, UserSummaries users) {
 		this.payments = payments;
 		this.refunds = refunds;
 		this.payouts = payouts;
@@ -90,6 +96,7 @@ public class FinanceService implements FinanceOperations {
 		this.book = book;
 		this.events = events;
 		this.audit = audit;
+		this.users = users;
 	}
 
 	@Override
@@ -102,8 +109,11 @@ public class FinanceService implements FinanceOperations {
 		Map<UUID, Payment> byId = payments.findAllById(ids)
 			.stream()
 			.collect(Collectors.toMap(Payment::getId, Function.identity()));
-		return CursorPage.of(ids.stream().map(byId::get).toList(), limit, p -> new Cursor(p.getCreatedAt(), p.getId()))
-			.map(FinanceService::financePayment);
+		List<Payment> page = ids.stream().map(byId::get).toList();
+		Map<UUID, String> names = users
+			.displayNamesOf(page.stream().flatMap(p -> Stream.of(p.getPayerId(), p.getPayeeId())).toList());
+		return CursorPage.of(page, limit, p -> new Cursor(p.getCreatedAt(), p.getId()))
+			.map(p -> financePayment(p, names));
 	}
 
 	@Override
@@ -116,8 +126,8 @@ public class FinanceService implements FinanceOperations {
 		Map<UUID, Refund> byId = refunds.findAllById(ids)
 			.stream()
 			.collect(Collectors.toMap(Refund::getId, Function.identity()));
-		return CursorPage.of(ids.stream().map(byId::get).toList(), limit, r -> new Cursor(r.getCreatedAt(), r.getId()))
-			.map(FinanceService::financeRefund);
+		List<Refund> page = ids.stream().map(byId::get).toList();
+		return CursorPage.of(page, limit, r -> new Cursor(r.getCreatedAt(), r.getId())).map(refundsWithBuyers(page));
 	}
 
 	@Override
@@ -128,7 +138,22 @@ public class FinanceService implements FinanceOperations {
 			.withBefore(Map.of(STATUS, PaymentStatus.REFUND_FAILED.name()))
 			.withAfter(Map.of(STATUS, refund.getStatus().name())));
 		log.info("Finance {} retried refund {}", financeUserId, refundId);
-		return financeRefund(refund);
+		return refundsWithBuyers(List.of(refund)).apply(refund);
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public CursorPage<PayoutBatchSummary> payoutBatches(@Nullable String cursor, @Nullable Integer requestedLimit) {
+		int limit = CursorPage.clampLimit(requestedLimit);
+		PageRequest page = PageRequest.ofSize(limit + 1);
+		List<PayoutBatchTotals> fetched = PayoutBatchCursor.decode(cursor)
+			.map(after -> payouts.findBatchTotalsAfter(after.batchedAt(), after.batchRef(), page))
+			.orElseGet(() -> payouts.findBatchTotals(page));
+		boolean hasMore = fetched.size() > limit;
+		List<PayoutBatchTotals> shown = hasMore ? fetched.subList(0, limit) : fetched;
+		String next = hasMore ? new PayoutBatchCursor(shown.getLast().batchedAt(), shown.getLast().batchRef()).encode()
+				: null;
+		return new CursorPage<>(shown.stream().map(FinanceService::batchSummary).toList(), next, hasMore);
 	}
 
 	@Override
@@ -235,16 +260,35 @@ public class FinanceService implements FinanceOperations {
 		return new PayoutBatch(batchRef, lines.size(), lines.stream().mapToLong(PayoutLine::amount).sum(), lines);
 	}
 
-	private static FinancePayment financePayment(Payment p) {
-		return new FinancePayment(p.getId(), p.getTransactionId(), p.getPayerId(), p.getPayeeId(), p.getMethod().name(),
-				p.getStatus().name(), p.getProvider(), p.getAmount(), p.getFee(), p.totalAmount(),
-				p.getGatewayOrderId(), p.getGatewayTxnId(), p.getCreatedAt());
+	private static FinancePayment financePayment(Payment p, Map<UUID, String> names) {
+		return new FinancePayment(p.getId(), p.getTransactionId(), p.getPayerId(), names.get(p.getPayerId()),
+				p.getPayeeId(), names.get(p.getPayeeId()), p.getMethod().name(), p.getStatus().name(), p.getProvider(),
+				p.getAmount(), p.getFee(), p.totalAmount(), p.getGatewayOrderId(), p.getGatewayTxnId(),
+				p.getCreatedAt());
 	}
 
-	static FinanceRefund financeRefund(Refund r) {
-		return new FinanceRefund(r.getId(), r.getPaymentId(), r.getTransactionId(), r.getAmount(), r.getReason().name(),
-				r.getStatus().name(), r.getAttemptCount(), r.getNextRetryAt(), r.getLastError(), r.getRequestedBy(),
-				r.getCreatedAt());
+	/**
+	 * BG-1: the refund goes back to the payer of its payment; payers and names of a page
+	 * are read in one query each.
+	 */
+	private Function<Refund, FinanceRefund> refundsWithBuyers(List<Refund> page) {
+		Map<UUID, UUID> payerByPayment = payments.findAllById(page.stream().map(Refund::getPaymentId).toList())
+			.stream()
+			.collect(Collectors.toMap(Payment::getId, Payment::getPayerId));
+		Map<UUID, String> names = users.displayNamesOf(payerByPayment.values());
+		return r -> {
+			UUID buyerId = payerByPayment.get(r.getPaymentId());
+			return new FinanceRefund(r.getId(), r.getPaymentId(), r.getTransactionId(), buyerId,
+					buyerId == null ? null : names.get(buyerId), r.getAmount(), r.getReason().name(),
+					r.getStatus().name(), r.getAttemptCount(), r.getNextRetryAt(), r.getLastError(), r.getRequestedBy(),
+					r.getCreatedAt());
+		};
+	}
+
+	private static PayoutBatchSummary batchSummary(PayoutBatchTotals totals) {
+		return new PayoutBatchSummary(totals.batchRef(), totals.batchedAt(), totals.payoutCount().intValue(),
+				totals.totalAmount(), totals.processingCount().intValue(), totals.paidCount().intValue(),
+				totals.failedCount().intValue());
 	}
 
 	private static String csvText(String value) {

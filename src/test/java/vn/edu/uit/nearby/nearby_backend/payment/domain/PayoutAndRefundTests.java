@@ -82,6 +82,7 @@ class PayoutAndRefundTests {
 
 			assertThat(payout.getStatus()).isEqualTo(PayoutStatus.PAID);
 			assertThat(payout.getBatchRef()).isEqualTo("PB-1");
+			assertThat(payout.getBatchedAt()).as("BG-3: when it joined the batch").isEqualTo(NOW);
 			assertThat(payout.getPayoutAccountId()).isEqualTo(account.getId());
 			assertThat(payout.getMarkedPaidBy()).isEqualTo(finance);
 			assertThat(payout.getPaidAt()).isEqualTo(NOW.plusSeconds(10));
@@ -100,6 +101,7 @@ class PayoutAndRefundTests {
 
 			assertThat(payout.getStatus()).isEqualTo(PayoutStatus.PENDING);
 			assertThat(payout.getBatchRef()).isNull();
+			assertThat(payout.getBatchedAt()).isNull();
 			assertThat(payout.getPayoutAccountId()).isNull();
 		}
 

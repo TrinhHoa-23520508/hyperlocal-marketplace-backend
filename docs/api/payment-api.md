@@ -2,7 +2,7 @@
 
 This is the contract of the `payment` module (SRS 3.7, FR-PM; UC-PM-01..07, UC-SY-13; screens A22–A25, W08). The plan, SRS readings and decisions (PD-1..14, DEC-PM-1..17) are in [`../plans/payment-plan.md`](../plans/payment-plan.md). Setup of the account key, VNPAY and the local callbacks: [`../setup-local.md`](../setup-local.md) section 10.
 
-**Breaking changes:** 2026-12-02 (Admin Console, register PM-W2): the Finance endpoints (`/api/v1/admin/payments`, `/admin/refunds/**`, `/admin/payouts/**`) need the `FINANCE_OPERATE` permission (FINANCE or SUPER_ADMIN) **and** an admin-web session from `POST /api/v1/admin/auth/login` (password + TOTP); an ADMIN token from `/auth/login` gets `403 ADMIN_SESSION_REQUIRED` (old tokens) or `403 ACCESS_DENIED` (new ones), MODERATOR and SUPPORT get `403 ACCESS_DENIED`. Each Finance command now writes one `audit_log` row. See [admin-api.md](admin-api.md). Earlier: none. New: 20 endpoints, error codes, the `PAYOUT_ACCOUNT_REQUIRED` notification type and three payment system-message kinds in chat (`PAYMENT_HELD`, `TRANSFER_CONFIRMED`, `PAYMENT_REFUNDED`). `transactions.paymentMethod` and `paymentStatus` (transaction API) are now written by this module.
+**Breaking changes:** 2026-12-09 (additive, BG-1 and BG-3): W08 payment rows carry `buyerName` and `sellerName`; refund rows carry `buyerId` and `buyerName` (the payer, who receives the refund); each name is null for an unknown account and "Người dùng đã xoá" for a deleted one. New `GET /api/v1/admin/payouts/batches?cursor=&limit=` lists the batches newest first (`PayoutBatchSummary`), so a batch can be found again after its page is closed. 2026-12-02 (Admin Console, register PM-W2): the Finance endpoints (`/api/v1/admin/payments`, `/admin/refunds/**`, `/admin/payouts/**`) need the `FINANCE_OPERATE` permission (FINANCE or SUPER_ADMIN) **and** an admin-web session from `POST /api/v1/admin/auth/login` (password + TOTP); an ADMIN token from `/auth/login` gets `403 ADMIN_SESSION_REQUIRED` (old tokens) or `403 ACCESS_DENIED` (new ones), MODERATOR and SUPPORT get `403 ACCESS_DENIED`. Each Finance command now writes one `audit_log` row. See [admin-api.md](admin-api.md). Earlier: none. New: 20 endpoints, error codes, the `PAYOUT_ACCOUNT_REQUIRED` notification type and three payment system-message kinds in chat (`PAYMENT_HELD`, `TRANSFER_CONFIRMED`, `PAYMENT_REFUNDED`). `transactions.paymentMethod` and `paymentStatus` (transaction API) are now written by this module.
 
 ## Scope
 
@@ -77,6 +77,7 @@ The transaction's `paymentStatus` (transaction API, A22) is a copy of the newest
 | `GET /api/v1/admin/payments?status=&cursor=` | 200 page | W08 |
 | `GET /api/v1/admin/refunds?status=REFUND_FAILED` | 200 page | W08, FR-PM-08 |
 | `POST /api/v1/admin/refunds/{refundId}/retry` (Idempotency-Key) | 200 | W08 |
+| `GET /api/v1/admin/payouts/batches?cursor=&limit=` | 200 page of `PayoutBatchSummary` | W08, FR-AD-09 (BG-3) |
 | `POST /api/v1/admin/payouts/batches` (Idempotency-Key) | 201 `PayoutBatch` | W08, FR-PM-07 |
 | `GET /api/v1/admin/payouts/batches/{batchRef}` | 200 `PayoutBatch` | W08 |
 | `GET /api/v1/admin/payouts/batches/{batchRef}/csv` | 200 `text/csv` | W08 |
@@ -165,7 +166,16 @@ When the transaction is cancelled or expires, or a sanction or an upheld dispute
 
 ### FP10. Finance (FR-AD-09; W08, FINANCE or SUPER_ADMIN, admin-web session)
 
-`GET /admin/refunds?status=REFUND_FAILED` → `POST /admin/refunds/{id}/retry`. Payouts: `POST /admin/payouts/batches` → `GET /admin/payouts/batches/{ref}/csv` (masked account numbers; the transfer itself is made in the bank's portal) → `POST .../mark-paid`, or `POST /admin/payouts/{payoutId}/mark-failed {reason}` for a refused line.
+`GET /admin/refunds?status=REFUND_FAILED` → `POST /admin/refunds/{id}/retry`. Payouts: `GET /admin/payouts/batches` (history, newest first) → `POST /admin/payouts/batches` → `GET /admin/payouts/batches/{ref}/csv` (masked account numbers; the transfer itself is made in the bank's portal) → `POST .../mark-paid`, or `POST /admin/payouts/{payoutId}/mark-failed {reason}` for a refused line.
+
+Row shapes:
+
+| Name | Fields |
+|---|---|
+| `FinancePayment` | `paymentId, transactionId, buyerId, buyerName, sellerId, sellerName, method, status, provider, amount, fee, total, gatewayOrderId, gatewayTxnId, createdAt` |
+| `FinanceRefund` | `refundId, paymentId, transactionId, buyerId, buyerName, amount, reason, status, attemptCount, nextRetryAt, lastError, requestedBy, createdAt` |
+| `PayoutBatchSummary` | `batchRef, createdAt, payoutCount, totalAmount, processingCount, paidCount, failedCount`; the counts cover the payouts still in the batch (a retried payout leaves it), so the batch is settled when `processingCount = 0` |
+| `PayoutBatch` | `batchRef, payoutCount, totalAmount, lines[]` |
 
 ## Endpoint details
 

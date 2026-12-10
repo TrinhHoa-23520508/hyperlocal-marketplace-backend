@@ -62,6 +62,9 @@ public class Payout {
 	@Column(name = "batch_ref")
 	private @Nullable String batchRef;
 
+	@Column(name = "batched_at")
+	private @Nullable Instant batchedAt;
+
 	@Column(name = "scheduled_at", nullable = false)
 	private Instant scheduledAt;
 
@@ -125,6 +128,7 @@ public class Payout {
 		}
 		moveTo(PayoutStatus.PROCESSING, now);
 		batchRef = Objects.requireNonNull(batch, "batch");
+		batchedAt = now;
 		payoutAccountId = account.getId();
 		attemptCount++;
 	}
@@ -153,6 +157,7 @@ public class Payout {
 	public void retry(Instant now) {
 		moveTo(PayoutStatus.PENDING, now);
 		batchRef = null;
+		batchedAt = null;
 		payoutAccountId = null;
 	}
 

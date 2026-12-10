@@ -21,6 +21,7 @@ import vn.edu.uit.nearby.nearby_backend.moderation.application.AppealService;
 import vn.edu.uit.nearby.nearby_backend.moderation.application.AppealService.AppealDetail;
 import vn.edu.uit.nearby.nearby_backend.moderation.application.AppealService.AppealView;
 import vn.edu.uit.nearby.nearby_backend.moderation.application.SanctionService;
+import vn.edu.uit.nearby.nearby_backend.moderation.application.SanctionService.AdminSanctionView;
 import vn.edu.uit.nearby.nearby_backend.moderation.application.SanctionService.SanctionView;
 import vn.edu.uit.nearby.nearby_backend.moderation.domain.sanction.AppealStatus;
 import vn.edu.uit.nearby.nearby_backend.moderation.domain.sanction.SanctionStatus;
@@ -70,7 +71,7 @@ public class AdminSanctionController {
 	@GetMapping(ApiPaths.ADMIN_SANCTIONS)
 	@ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
 	@ApiResponse(responseCode = "400", description = "INVALID_CURSOR")
-	public CursorPage<SanctionView> list(@RequestParam(required = false) @Nullable SanctionStatus status,
+	public CursorPage<AdminSanctionView> list(@RequestParam(required = false) @Nullable SanctionStatus status,
 			@RequestParam(required = false) @Nullable UUID userId,
 			@RequestParam(required = false) @Nullable String cursor,
 			@RequestParam(required = false) @Nullable Integer limit) {

@@ -300,6 +300,27 @@ class ModerationApiIntegrationTests extends ModerationTestSupport {
 		}
 
 		@Test
+		@DisplayName("BG-1: W06 sanction rows name the user and the issuer, appeal rows the appellant")
+		void rowsCarryNames() throws Exception {
+			UUID userId = user();
+			UUID issuer = user();
+			UUID sanctionId = UUID.fromString(field(issueSuspension(userId, issuer), "$.id"));
+			String appealBearer = SecurityConstants.BEARER_PREFIX + tokens.issueAppealToken(userId, sanctionId).value();
+			String appealId = field(send(post("/api/v1/sanctions/{id}/appeal", sanctionId), appealBearer,
+					"{\"statement\":\"Xin xem lại\"}")
+				.andExpect(status().isCreated())
+				.andReturn(), "$.id");
+			String bearer = staff(UUID.randomUUID(), AdminRole.MODERATOR);
+
+			read("/api/v1/admin/sanctions?userId=" + userId, bearer).andExpect(status().isOk())
+				.andExpect(jsonPath("$.items[0].id").value(sanctionId.toString()))
+				.andExpect(jsonPath("$.items[0].userName").value("Người dùng"))
+				.andExpect(jsonPath("$.items[0].issuedByName").value("Người dùng"));
+			read("/api/v1/admin/appeals?limit=100", bearer).andExpect(status().isOk())
+				.andExpect(jsonPath("$.items[?(@.id == '" + appealId + "')].userName").value("Người dùng"));
+		}
+
+		@Test
 		@DisplayName("UC-AD-05: another moderator lifts on appeal; the user can sign in again")
 		void liftsOnAppeal() throws Exception {
 			UUID userId = user();

@@ -1069,6 +1069,59 @@
           ]
         },
         {
+          "name": "W06 list: the seller's sanctions, with names (BG-1)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/sanctions?userId={{sellerId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "sanctions"
+              ],
+              "query": [
+                {
+                  "key": "userId",
+                  "value": "{{sellerId}}"
+                }
+              ]
+            },
+            "description": "W06 rows: AdminSanctionView, the sanction plus userName and issuedByName.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Newest is the suspension, with both names (BG-1)\", () => {",
+                  "  const row = pm.response.json().items[0];",
+                  "  pm.expect(row.id).to.eql(pm.collectionVariables.get(\"sanctionId\"));",
+                  "  pm.expect(row.userName).to.be.a(\"string\");",
+                  "  pm.expect(row.issuedByName).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Seller signs in: 403 ACCOUNT_SUSPENDED with appealToken",
           "request": {
             "method": "POST",
@@ -1356,7 +1409,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Rows name the appellant (BG-1)\", () => pm.response.json().items.forEach(row => pm.expect(row).to.have.property(\"userName\")));"
                 ]
               }
             }
