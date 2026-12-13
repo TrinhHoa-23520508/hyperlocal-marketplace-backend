@@ -298,9 +298,10 @@ class TransactionApiIntegrationTests extends TradeTestSupport {
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.status").value("CONFIRMED"));
 			// C-15: a CONFIRMED meeting is rescheduled; the old one is SUPERSEDED.
-			JsonNode replacement = read(send(seller, post("/api/v1/appointments/{id}/reschedule", appointment), meeting, null)
-				.andExpect(status().isCreated())
-				.andExpect(jsonPath("$.status").value("PROPOSED")));
+			JsonNode replacement = read(
+					send(seller, post("/api/v1/appointments/{id}/reschedule", appointment), meeting, null)
+						.andExpect(status().isCreated())
+						.andExpect(jsonPath("$.status").value("PROPOSED")));
 			send(seller, post("/api/v1/appointments/{id}/confirm", appointment), Map.of(), null)
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.code").value("INVALID_APPOINTMENT_STATE"));
