@@ -38,6 +38,9 @@ final class ModerationRequests {
 
 	static final int MAX_IMAGES = 3;
 
+	/** C-27: a dispute and its added evidence carry at most 5 images. */
+	static final int MAX_DISPUTE_IMAGES = 5;
+
 	private ModerationRequests() {
 	}
 
@@ -77,7 +80,7 @@ final class ModerationRequests {
 			@Schema(description = "Free code chosen on A35, e.g. NOT_AS_DESCRIBED") @NotBlank @Size(
 					max = 30) String reasonCode,
 			@NotBlank @Size(max = 1000) String description,
-			@Size(max = MAX_IMAGES) @Nullable List<@NotNull UUID> evidenceImageIds) {
+			@Size(max = MAX_DISPUTE_IMAGES) @Nullable List<@NotNull UUID> evidenceImageIds) {
 
 		OpenDispute toOpenDispute(UUID userId) {
 			return new OpenDispute(userId, type, transactionId, reviewId, appointmentId, reasonCode, description,
@@ -88,7 +91,7 @@ final class ModerationRequests {
 
 	@Schema(name = "AddDisputeEvidenceRequest")
 	record AddEvidence(@Size(max = 1000) @Nullable String text,
-			@Size(max = MAX_IMAGES) @Nullable List<@NotNull UUID> imageIds) {
+			@Size(max = MAX_DISPUTE_IMAGES) @Nullable List<@NotNull UUID> imageIds) {
 
 		List<UUID> images() {
 			return orEmpty(imageIds);

@@ -152,12 +152,14 @@ public class Appointment {
 	}
 
 	/**
-	 * A party proposes another time and place: this proposal is SUPERSEDED by the
-	 * returned one. Only a PROPOSED appointment is rescheduled ({@code tab:sm-appt}); a
-	 * CONFIRMED one is cancelled first.
+	 * A party proposes another time and place: this appointment is SUPERSEDED by the
+	 * returned one. A PROPOSED or a CONFIRMED appointment is rescheduled
+	 * ({@code tab:sm-appt}, C-15: CONFIRMED -> SUPERSEDED is allowed).
 	 */
 	public Appointment reschedule(UUID userId, MeetingPlan plan, Instant now) {
-		requireStatus(AppointmentStatus.PROPOSED, "rescheduled");
+		if (status != AppointmentStatus.PROPOSED && status != AppointmentStatus.CONFIRMED) {
+			throw invalidState("rescheduled");
+		}
 		requireFuture(plan, now);
 		Appointment replacement = new Appointment(transactionId, userId, plan, now);
 		status = AppointmentStatus.SUPERSEDED;

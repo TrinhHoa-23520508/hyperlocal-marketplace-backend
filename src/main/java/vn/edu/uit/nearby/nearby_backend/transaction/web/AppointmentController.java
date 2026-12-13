@@ -77,7 +77,7 @@ public class AppointmentController {
 	@ApiResponse(responseCode = "400", description = "VALIDATION_FAILED")
 	@ApiResponse(responseCode = "404", description = NOT_FOUND)
 	@ApiResponse(responseCode = "409",
-			description = "INVALID_APPOINTMENT_STATE: only a PROPOSED one | TRANSACTION_NOT_ACCEPTED")
+			description = "INVALID_APPOINTMENT_STATE: only a PROPOSED or CONFIRMED one (C-15) | TRANSACTION_NOT_ACCEPTED")
 	public ResponseEntity<AppointmentView> reschedule(@PathVariable UUID appointmentId,
 			@Valid @RequestBody TradeRequests.Meeting request) {
 		AppointmentView replacement = AppointmentView
