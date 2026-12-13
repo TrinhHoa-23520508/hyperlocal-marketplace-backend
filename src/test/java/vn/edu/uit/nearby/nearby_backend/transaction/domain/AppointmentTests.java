@@ -125,12 +125,18 @@ class AppointmentTests {
 		}
 
 		@Test
-		@DisplayName("only a PROPOSED appointment is rescheduled, to a future time")
+		@DisplayName("a PROPOSED or CONFIRMED appointment is rescheduled (C-15), to a future time")
 		void rescheduleRules() {
 			Appointment confirmedOne = confirmed();
 			Appointment proposedOne = proposed();
+			Appointment cancelledOne = proposed();
+			cancelledOne.cancel(SELLER, NOW);
 
-			assertCode(() -> confirmedOne.reschedule(SELLER, plan(MEET_AT), NOW), ConflictException.class,
+			Appointment replacement = confirmedOne.reschedule(SELLER, plan(MEET_AT.plus(Duration.ofHours(1))), NOW);
+			assertThat(confirmedOne.getStatus()).isEqualTo(AppointmentStatus.SUPERSEDED);
+			assertThat(confirmedOne.getSupersededBy()).isEqualTo(replacement.getId());
+			assertThat(replacement.getStatus()).isEqualTo(AppointmentStatus.PROPOSED);
+			assertCode(() -> cancelledOne.reschedule(SELLER, plan(MEET_AT), NOW), ConflictException.class,
 					"INVALID_APPOINTMENT_STATE");
 			assertCode(() -> proposedOne.reschedule(SELLER, plan(NOW.minusSeconds(1)), NOW),
 					InvalidRequestException.class, "VALIDATION_FAILED");

@@ -13,7 +13,6 @@ import vn.edu.uit.nearby.nearby_backend.shared.error.ResourceNotFoundException;
 import vn.edu.uit.nearby.nearby_backend.transaction.domain.Actor;
 import vn.edu.uit.nearby.nearby_backend.transaction.domain.Appointment;
 import vn.edu.uit.nearby.nearby_backend.transaction.domain.Appointment.MeetingPlan;
-import vn.edu.uit.nearby.nearby_backend.transaction.domain.AppointmentStatus;
 import vn.edu.uit.nearby.nearby_backend.transaction.domain.Transaction;
 import vn.edu.uit.nearby.nearby_backend.transaction.domain.TransactionStatus;
 import vn.edu.uit.nearby.nearby_backend.transaction.infrastructure.AppointmentRepository;
@@ -41,9 +40,8 @@ public class AppointmentService {
 	}
 
 	/**
-	 * A party proposes a meeting for an ACCEPTED transaction. A PROPOSED one is
-	 * superseded by the new proposal (reschedule); a CONFIRMED one must be cancelled
-	 * first.
+	 * A party proposes a meeting for an ACCEPTED transaction. A live one (PROPOSED or
+	 * CONFIRMED) is superseded by the new proposal (reschedule, C-15).
 	 */
 	public Appointment propose(UUID userId, UUID transactionId, MeetingPlan plan) {
 		Transaction transaction = transitions.lockForParty(transactionId, userId, null);
@@ -53,10 +51,6 @@ public class AppointmentService {
 		Appointment proposal;
 		if (live.isPresent()) {
 			Appointment current = live.get();
-			if (current.getStatus() == AppointmentStatus.CONFIRMED) {
-				throw new ConflictException(ErrorCodes.INVALID_APPOINTMENT_STATE,
-						"Cancel the confirmed meeting before proposing another one.");
-			}
 			proposal = current.reschedule(userId, plan, now);
 			appointments.saveAndFlush(current);
 		}
@@ -69,8 +63,8 @@ public class AppointmentService {
 	}
 
 	/**
-	 * A party replaces a PROPOSED appointment with a new time and place (FR-TX-07); the
-	 * old one is SUPERSEDED.
+	 * A party replaces a PROPOSED or CONFIRMED appointment with a new time and place
+	 * (FR-TX-07, C-15); the old one is SUPERSEDED.
 	 */
 	public Appointment reschedule(UUID userId, UUID appointmentId, MeetingPlan plan) {
 		Locked locked = lock(userId, appointmentId);
