@@ -10,6 +10,7 @@ import vn.edu.uit.nearby.nearby_backend.listing.ListingStatusChanged;
 import vn.edu.uit.nearby.nearby_backend.moderation.ReportUpheld;
 import vn.edu.uit.nearby.nearby_backend.moderation.domain.report.ReportTargetType;
 import vn.edu.uit.nearby.nearby_backend.moderation.infrastructure.ReportRepository;
+import vn.edu.uit.nearby.nearby_backend.payment.PayoutAccountSaved;
 import vn.edu.uit.nearby.nearby_backend.reputation.ModerationPenalties;
 
 /**
@@ -28,13 +29,25 @@ class ModerationListeners {
 
 	private final ModerationPenalties penalties;
 
+	private final SellerRefundService sellerRefunds;
+
 	private final Clock clock;
 
-	ModerationListeners(ReportRepository reports, ReportQueue queue, ModerationPenalties penalties, Clock clock) {
+	ModerationListeners(ReportRepository reports, ReportQueue queue, ModerationPenalties penalties,
+			SellerRefundService sellerRefunds, Clock clock) {
 		this.reports = reports;
 		this.queue = queue;
 		this.penalties = penalties;
+		this.sellerRefunds = sellerRefunds;
 		this.clock = clock;
+	}
+
+	/**
+	 * {@code tab:sm-seller-refund} "WAITING_ACCOUNT → REQUESTED" (SRS 1.2).
+	 */
+	@ApplicationModuleListener
+	void on(PayoutAccountSaved event) {
+		sellerRefunds.accountSaved(event.userId());
 	}
 
 	@ApplicationModuleListener

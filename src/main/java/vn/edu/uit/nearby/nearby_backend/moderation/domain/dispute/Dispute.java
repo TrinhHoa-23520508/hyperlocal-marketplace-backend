@@ -224,7 +224,7 @@ public class Dispute {
 		requireNotParty(resolution.moderatorId());
 		requireReviewWithoutProposal();
 		String note = DecisionReason.of(resolution.note(), MAX_NOTE_LENGTH).text();
-		DisputeActions actions = DisputeActions.forType(type, resolution.actions());
+		DisputeActions actions = DisputeActions.forDecision(type, resolution.outcome(), resolution.actions());
 		if (actions.movesMoney()) {
 			propose(new DisputeProposal(resolution.outcome(), actions, note, resolution.moderatorId(), now));
 			return ResolutionStep.AWAITING_APPROVAL;

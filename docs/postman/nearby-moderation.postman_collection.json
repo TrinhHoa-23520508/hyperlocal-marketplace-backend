@@ -1608,7 +1608,7 @@
                 "disputes"
               ]
             },
-            "description": "",
+            "description": " The REFUND steps below need a held Safe Payment on this trade (SRS 1.2: otherwise 409 NO_HELD_MONEY).",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"type\": \"TRANSACTION\",\n  \"transactionId\": \"{{transactionId}}\",\n  \"reasonCode\": \"NOT_AS_DESCRIBED\",\n  \"description\": \"Máy không lên nguồn\"\n}",
@@ -2166,6 +2166,546 @@
       ]
     },
     {
+      "name": "FW8. Seller refund (SRS 1.2 FR-MD-07 b, A35, W07)",
+      "item": [
+        {
+          "name": "Buyer opens a dispute on a COMPLETED VietQR trade",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/disputes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "disputes"
+              ]
+            },
+            "description": "Set refundTransactionId to a COMPLETED trade whose VietQR the seller confirmed (or a cash trade).",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{buyerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"TRANSACTION\",\n  \"transactionId\": \"{{refundTransactionId}}\",\n  \"reasonCode\": \"ITEM_NOT_AS_DESCRIBED\",\n  \"description\": \"Máy không lên nguồn\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"refundDisputeId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "MODERATOR claims",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/disputes/{{refundDisputeId}}/claim",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "disputes",
+                "{{refundDisputeId}}",
+                "claim"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{moderatorToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set(\"refundDisputeVersion\", pm.response.json().version);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "REFUND without held money: 409 NO_HELD_MONEY",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/disputes/{{refundDisputeId}}/resolution",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "disputes",
+                "{{refundDisputeId}}",
+                "resolution"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{moderatorToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": {{refundDisputeVersion}},\n  \"outcome\": \"UPHELD\",\n  \"actions\": [\n    \"REFUND\"\n  ],\n  \"note\": \"Hoàn tiền\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"409 NO_HELD_MONEY\", () => pm.expect(pm.response.json().code).to.eql(\"NO_HELD_MONEY\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Decide UPHELD + SELLER_REFUND (no Finance step)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/disputes/{{refundDisputeId}}/resolution",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "disputes",
+                "{{refundDisputeId}}",
+                "resolution"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{moderatorToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": {{refundDisputeVersion}},\n  \"outcome\": \"UPHELD\",\n  \"actions\": [\n    \"SELLER_REFUND\"\n  ],\n  \"note\": \"Người bán phải hoàn tiền\",\n  \"buyerPaymentVerified\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"resolved at once\", () => pm.expect(pm.response.json().status).to.eql(\"RESOLVED_UPHELD\"));",
+                  "pm.test(\"refund opened\", () => pm.expect([\"REQUESTED\",\"WAITING_ACCOUNT\"]).to.include(pm.response.json().sellerRefundStatus));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Buyer reads the refund card (A35)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/disputes/{{refundDisputeId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "disputes",
+                "{{refundDisputeId}}"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{buyerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set(\"refundVersion\", pm.response.json().sellerRefund.version);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Seller gets the VietQR to the buyer (409 while WAITING_ACCOUNT)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/disputes/{{refundDisputeId}}/seller-refund/qr",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "disputes",
+                "{{refundDisputeId}}",
+                "seller-refund",
+                "qr"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{sellerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 or 409\", () => pm.expect([200,409]).to.include(pm.response.code));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Seller: \"Tôi đã hoàn tiền\" with 1-3 photos",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/disputes/{{refundDisputeId}}/seller-refund/sent",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "disputes",
+                "{{refundDisputeId}}",
+                "seller-refund",
+                "sent"
+              ]
+            },
+            "description": "Upload the photo as the seller first (Evidence photo requests with sellerToken) and set sellerEvidenceImageId. Use CASH while WAITING_ACCOUNT.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{sellerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"method\": \"BANK_TRANSFER\",\n  \"imageIds\": [\n    \"{{sellerEvidenceImageId}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"SENT\", () => pm.expect(pm.response.json().status).to.eql(\"SENT\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Buyer confirms: COMPLETED",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/disputes/{{refundDisputeId}}/seller-refund/confirm",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "disputes",
+                "{{refundDisputeId}}",
+                "seller-refund",
+                "confirm"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{buyerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"COMPLETED\", () => pm.expect(pm.response.json().completion).to.eql(\"BUYER_CONFIRMED\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "W07 filter \"Cần xử lý hoàn tiền\"",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/disputes?sellerRefundAttention=true",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "disputes"
+              ],
+              "query": [
+                {
+                  "key": "sellerRefundAttention",
+                  "value": "true"
+                }
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{moderatorToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Close a finished refund: 409 SELLER_REFUND_STATE_CONFLICT",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/disputes/{{refundDisputeId}}/seller-refund/close",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "disputes",
+                "{{refundDisputeId}}",
+                "seller-refund",
+                "close"
+              ]
+            },
+            "description": "extend / complete / close take {version, reason} and work only while ESCALATED (OVERDUE or NOT_RECEIVED).",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{moderatorToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": {{refundVersion}},\n  \"reason\": \"Không thu hồi được\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"409\", () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "FW5. User 360 (W05, MODERATOR)",
       "item": [
         {
@@ -2401,6 +2941,26 @@
     },
     {
       "key": "disputeVersion",
+      "value": ""
+    },
+    {
+      "key": "refundTransactionId",
+      "value": ""
+    },
+    {
+      "key": "refundDisputeId",
+      "value": ""
+    },
+    {
+      "key": "refundDisputeVersion",
+      "value": ""
+    },
+    {
+      "key": "refundVersion",
+      "value": ""
+    },
+    {
+      "key": "sellerEvidenceImageId",
       "value": ""
     }
   ]

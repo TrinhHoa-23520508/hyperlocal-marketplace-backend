@@ -266,6 +266,14 @@ public final class ErrorCodes {
 
 	public static final String APPEAL_NOT_FOUND = "APPEAL_NOT_FOUND";
 
+	public static final String NO_HELD_MONEY = "NO_HELD_MONEY";
+
+	public static final String DISPUTE_ACTION_NOT_APPLICABLE = "DISPUTE_ACTION_NOT_APPLICABLE";
+
+	public static final String SELLER_REFUND_STATE_CONFLICT = "SELLER_REFUND_STATE_CONFLICT";
+
+	public static final String SELLER_REFUND_NOT_FOUND = "SELLER_REFUND_NOT_FOUND";
+
 	// End of Moderation block
 
 	// Admin Console (FR-AD-01..04, plan docs/plans/moderation-admin-plan.md)

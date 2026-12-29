@@ -48,6 +48,9 @@ class NearbyBackendApplicationTests {
 
 	// End of Admin block
 
+	/** V25: seller_refunds (SRS 1.2 dictionary, FR-MD-07 b). */
+	private static final int SELLER_REFUND_TABLES = 1;
+
 	/** V22: ShedLock (NFR-20, register X-W2); not in the data dictionary. */
 	private static final int PLATFORM_TABLES = 1;
 
@@ -62,9 +65,10 @@ class NearbyBackendApplicationTests {
 				  AND table_name NOT IN ('flyway_schema_history', 'spatial_ref_sys')
 				""", Integer.class);
 
-		assertThat(tableCount).isEqualTo(DATA_DESIGN_TABLES + OUTBOX_TABLES + EXTRA_TABLES
-				+ REPUTATION_DICTIONARY_TABLES + REPUTATION_EXTRA_TABLES + PAYMENT_TABLES + MODERATION_DICTIONARY_TABLES
-				+ MODERATION_EXTRA_TABLES + ADMIN_DICTIONARY_TABLES + ADMIN_EXTRA_TABLES + PLATFORM_TABLES);
+		assertThat(tableCount)
+			.isEqualTo(DATA_DESIGN_TABLES + OUTBOX_TABLES + EXTRA_TABLES + REPUTATION_DICTIONARY_TABLES
+					+ REPUTATION_EXTRA_TABLES + PAYMENT_TABLES + MODERATION_DICTIONARY_TABLES + MODERATION_EXTRA_TABLES
+					+ ADMIN_DICTIONARY_TABLES + ADMIN_EXTRA_TABLES + PLATFORM_TABLES + SELLER_REFUND_TABLES);
 	}
 
 	@Test

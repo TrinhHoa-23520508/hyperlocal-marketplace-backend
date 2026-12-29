@@ -58,23 +58,28 @@ public interface DisputeRepository extends JpaRepository<Dispute, UUID> {
 	/**
 	 * W07 (UC-AD-06 step 1 "theo loại và tuổi, PAYMENT có tiền giữ lên đầu", plan R30):
 	 * rank 0 for an undecided PAYMENT dispute with a payment, rank 1 for the rest, then
-	 * oldest first. {@code awaitingApproval} lists the proposals Finance must approve.
+	 * oldest first. {@code awaitingApproval} lists the proposals Finance must approve;
+	 * {@code refundAttention} the disputes whose seller refund is ESCALATED (SRS 1.2).
 	 */
 	@Query("""
 			SELECT d FROM Dispute d
 			WHERE (:status IS NULL OR d.status = :status)
 			  AND (:type IS NULL OR d.type = :type)
 			  AND (:awaitingApproval = false OR d.proposedBy IS NOT NULL)
-			  AND (""" + QUEUE_RANK + """
-			> :afterRank
-			      OR (""" + QUEUE_RANK + """
-			 = :afterRank
-			           AND (d.createdAt > :afterAt OR (d.createdAt = :afterAt AND d.id > :afterId))))
-			ORDER BY""" + " " + QUEUE_RANK + """
-			, d.createdAt, d.id""")
+			  AND (:refundAttention = false OR EXISTS (SELECT 1 FROM SellerRefund r WHERE r.disputeId = d.id
+			      AND r.status = vn.edu.uit.nearby.nearby_backend.moderation.domain.sellerrefund.SellerRefundStatus.ESCALATED))
+			  AND ("""
+			+ QUEUE_RANK + """
+					> :afterRank
+					      OR (""" + QUEUE_RANK + """
+					 = :afterRank
+					           AND (d.createdAt > :afterAt OR (d.createdAt = :afterAt AND d.id > :afterId))))
+					ORDER BY""" + " " + QUEUE_RANK + """
+					, d.createdAt, d.id""")
 	List<Dispute> findQueuePage(@Param("status") DisputeStatus status, @Param("type") DisputeType type,
-			@Param("awaitingApproval") boolean awaitingApproval, @Param("afterRank") int afterRank,
-			@Param("afterAt") Instant afterAt, @Param("afterId") UUID afterId, Pageable page);
+			@Param("awaitingApproval") boolean awaitingApproval, @Param("refundAttention") boolean refundAttention,
+			@Param("afterRank") int afterRank, @Param("afterAt") Instant afterAt, @Param("afterId") UUID afterId,
+			Pageable page);
 
 	/**
 	 * The W07 rank of a dispute: 0 when PAYMENT money is held for it, otherwise 1.

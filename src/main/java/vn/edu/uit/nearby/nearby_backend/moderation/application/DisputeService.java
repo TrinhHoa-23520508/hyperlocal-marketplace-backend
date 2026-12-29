@@ -25,6 +25,7 @@ import vn.edu.uit.nearby.nearby_backend.moderation.DisputeResolved;
 import vn.edu.uit.nearby.nearby_backend.moderation.DisputeWithdrawn;
 import vn.edu.uit.nearby.nearby_backend.moderation.TradeTranscripts;
 import vn.edu.uit.nearby.nearby_backend.moderation.TradeTranscripts.TranscriptLine;
+import vn.edu.uit.nearby.nearby_backend.moderation.application.SellerRefundService.SellerRefundView;
 import vn.edu.uit.nearby.nearby_backend.moderation.domain.dispute.Dispute;
 import vn.edu.uit.nearby.nearby_backend.moderation.domain.dispute.DisputeAction;
 import vn.edu.uit.nearby.nearby_backend.moderation.domain.dispute.DisputeActions;
@@ -37,9 +38,13 @@ import vn.edu.uit.nearby.nearby_backend.moderation.domain.dispute.DisputeWindow;
 import vn.edu.uit.nearby.nearby_backend.moderation.domain.dispute.NewDispute;
 import vn.edu.uit.nearby.nearby_backend.moderation.domain.dispute.NewDispute.Subject;
 import vn.edu.uit.nearby.nearby_backend.moderation.domain.dispute.ResolutionStep;
+import vn.edu.uit.nearby.nearby_backend.moderation.domain.dispute.TradeMoney;
+import vn.edu.uit.nearby.nearby_backend.moderation.domain.dispute.TradeMoney.SellerRefundAmount;
 import vn.edu.uit.nearby.nearby_backend.moderation.domain.sanction.NewSanction;
 import vn.edu.uit.nearby.nearby_backend.moderation.domain.sanction.Sanction;
 import vn.edu.uit.nearby.nearby_backend.moderation.domain.sanction.SanctionType;
+import vn.edu.uit.nearby.nearby_backend.moderation.domain.sellerrefund.SellerRefundStatus;
+import vn.edu.uit.nearby.nearby_backend.moderation.domain.sellerrefund.SellerRefundTerms;
 import vn.edu.uit.nearby.nearby_backend.moderation.infrastructure.DisputeEvidenceStore;
 import vn.edu.uit.nearby.nearby_backend.moderation.infrastructure.DisputeEvidenceStore.EvidenceItem;
 import vn.edu.uit.nearby.nearby_backend.moderation.infrastructure.DisputeRepository;
@@ -91,8 +96,6 @@ public class DisputeService {
 
 	private static final String PUBLISHED = "PUBLISHED";
 
-	private static final String RELEASED = "RELEASED";
-
 	private static final String HOLD_REASON = "DISPUTE";
 
 	private final DisputeRepository disputes;
@@ -115,6 +118,8 @@ public class DisputeService {
 
 	private final SanctionService sanctions;
 
+	private final SellerRefundService sellerRefunds;
+
 	private final TradeTranscripts transcripts;
 
 	private final UserSummaries users;
@@ -130,8 +135,8 @@ public class DisputeService {
 	DisputeService(DisputeRepository disputes, DisputeEvidenceStore evidenceItems, EvidenceImageService evidenceImages,
 			TransactionLookup transactions, TransactionHold holds, PaymentLookup payments, RefundRequests refunds,
 			ReviewModeration reviews, ModerationPenalties penalties, SanctionService sanctions,
-			TradeTranscripts transcripts, UserSummaries users, ModerationParameters parameters, AdminAudit audit,
-			ApplicationEventPublisher events, Clock clock) {
+			SellerRefundService sellerRefunds, TradeTranscripts transcripts, UserSummaries users,
+			ModerationParameters parameters, AdminAudit audit, ApplicationEventPublisher events, Clock clock) {
 		this.disputes = disputes;
 		this.evidenceItems = evidenceItems;
 		this.evidenceImages = evidenceImages;
@@ -142,6 +147,7 @@ public class DisputeService {
 		this.reviews = reviews;
 		this.penalties = penalties;
 		this.sanctions = sanctions;
+		this.sellerRefunds = sellerRefunds;
 		this.transcripts = transcripts;
 		this.users = users;
 		this.parameters = parameters;
@@ -177,12 +183,15 @@ public class DisputeService {
 
 	/**
 	 * What a party sees (A35): only their own evidence (plan D9), never the moderator.
+	 *
+	 * @param sellerRefund the seller's direct refund after a SELLER_REFUND decision (SRS
+	 * 1.2), otherwise null
 	 */
 	public record PartyDisputeView(UUID id, DisputeType type, UUID transactionId, @Nullable UUID reviewId,
 			@Nullable UUID appointmentId, UUID raisedBy, UUID againstUserId, String reasonCode, String description,
 			DisputeStatus status, List<DisputeAction> resolutionActions, @Nullable String resolutionNote,
 			Instant createdAt, @Nullable Instant resolvedAt, @Nullable Instant withdrawnAt,
-			List<EvidenceView> myEvidence) {
+			List<EvidenceView> myEvidence, @Nullable SellerRefundView sellerRefund) {
 
 	}
 
@@ -196,6 +205,9 @@ public class DisputeService {
 
 	/**
 	 * What W07 shows a moderator or Finance.
+	 *
+	 * @param sellerRefundStatus on every row, when a seller refund exists
+	 * @param sellerRefund the whole refund, on the detail only
 	 */
 	public record AdminDisputeView(UUID id, DisputeType type, UUID transactionId, @Nullable UUID reviewId,
 			@Nullable UUID appointmentId, @Nullable UUID paymentId, UUID raisedBy, @Nullable String raisedByName,
@@ -204,7 +216,8 @@ public class DisputeService {
 			List<DisputeAction> resolutionActions, @Nullable String resolutionNote, @Nullable UUID resolvedBy,
 			@Nullable UUID approvedBy, boolean reputationReversed, Instant createdAt, @Nullable Instant resolvedAt,
 			@Nullable Instant withdrawnAt, long version, @Nullable TransactionSnapshot transaction,
-			@Nullable PaymentSummary payment, List<EvidenceView> evidence) {
+			@Nullable PaymentSummary payment, List<EvidenceView> evidence,
+			@Nullable SellerRefundStatus sellerRefundStatus, @Nullable SellerRefundView sellerRefund) {
 
 	}
 
@@ -212,20 +225,35 @@ public class DisputeService {
 	 * W07 filters; null means any.
 	 *
 	 * @param awaitingApproval true for the Finance queue
+	 * @param sellerRefundAttention true for "Cần xử lý hoàn tiền": a seller refund is
+	 * ESCALATED (SRS 1.2 UC-AD-06 A7)
 	 */
 	public record QueueFilter(@Nullable DisputeStatus status, @Nullable DisputeType type,
-			@Nullable Boolean awaitingApproval) {
+			@Nullable Boolean awaitingApproval, @Nullable Boolean sellerRefundAttention) {
+
+		public QueueFilter(@Nullable DisputeStatus status, @Nullable DisputeType type,
+				@Nullable Boolean awaitingApproval) {
+			this(status, type, awaitingApproval, null);
+		}
 
 	}
 
 	/**
 	 * UC-AD-06 step 4.
+	 *
+	 * @param buyerPaymentVerified for SELLER_REFUND when the system cannot tell that the
+	 * buyer paid: the moderator checked the evidence (SRS 1.2 FR-MD-07 b)
 	 */
 	public record Decision(UUID moderatorId, long version, DisputeOutcome outcome, Set<DisputeAction> actions,
-			@Nullable String note) {
+			@Nullable String note, boolean buyerPaymentVerified) {
 
 		public Decision {
 			actions = Set.copyOf(actions);
+		}
+
+		public Decision(UUID moderatorId, long version, DisputeOutcome outcome, Set<DisputeAction> actions,
+				@Nullable String note) {
+			this(moderatorId, version, outcome, actions, note, false);
 		}
 
 	}
@@ -326,11 +354,13 @@ public class DisputeService {
 		Keyset after = Keyset.oldestFirst(last);
 		int afterRank = last == null ? -1 : disputes.queueRankOf(last.id()).orElse(1);
 		List<Dispute> fetched = disputes.findQueuePage(filter.status(), filter.type(),
-				Boolean.TRUE.equals(filter.awaitingApproval()), afterRank, after.at(), after.id(),
-				PageRequest.ofSize(limit + 1));
+				Boolean.TRUE.equals(filter.awaitingApproval()), Boolean.TRUE.equals(filter.sellerRefundAttention()),
+				afterRank, after.at(), after.id(), PageRequest.ofSize(limit + 1));
 		Map<UUID, String> names = namesOf(fetched);
+		Map<UUID, SellerRefundStatus> refundStatuses = sellerRefunds
+			.statusesOf(fetched.stream().map(Dispute::getId).toList());
 		return CursorPage.of(fetched, limit, dispute -> new Cursor(dispute.getCreatedAt(), dispute.getId()))
-			.map(dispute -> adminViewOf(dispute, false, names));
+			.map(dispute -> adminRowOf(dispute, names, refundStatuses.get(dispute.getId())));
 	}
 
 	@Transactional(readOnly = true)
@@ -381,9 +411,10 @@ public class DisputeService {
 
 	/**
 	 * UC-AD-06 steps 4–7: without a money action the outcome applies now; with REFUND or
-	 * RELEASE it waits for Finance.
+	 * RELEASE it waits for Finance. SELLER_REFUND and CANCEL_TRADE apply now (A5, A6).
 	 * @throws ConflictException 409 {@code PAYMENT_ALREADY_RELEASED} when REFUND is
-	 * proposed for money already paid out (E3)
+	 * proposed for money already paid out (E3), {@code NO_HELD_MONEY} when Nearby holds
+	 * nothing to refund (E5), {@code DISPUTE_ACTION_NOT_APPLICABLE} (E6)
 	 */
 	public AdminDisputeView decide(UUID disputeId, Decision decision) {
 		Dispute dispute = locked(disputeId, decision.version());
@@ -400,7 +431,7 @@ public class DisputeService {
 				.withReason(proposal.note()));
 			return adminViewOf(disputes.saveAndFlush(dispute), true);
 		}
-		Optional<UUID> sanctionId = applyOutcome(dispute, decision.moderatorId(), now);
+		Optional<UUID> sanctionId = applyOutcome(dispute, decision.moderatorId(), decision.buyerPaymentVerified(), now);
 		audit.record(
 				resolvedRecord(dispute, decision.moderatorId(), ModerationAuditAction.DISPUTE_RESOLVED, sanctionId));
 		publishResolved(dispute, now);
@@ -420,7 +451,7 @@ public class DisputeService {
 		requireRefundable(dispute, proposed);
 		Instant now = clock.instant();
 		dispute.approveProposal(financeId, now);
-		Optional<UUID> sanctionId = applyOutcome(dispute, Objects.requireNonNull(dispute.getResolvedBy()), now);
+		Optional<UUID> sanctionId = applyOutcome(dispute, Objects.requireNonNull(dispute.getResolvedBy()), false, now);
 		audit.record(resolvedRecord(dispute, financeId, ModerationAuditAction.DISPUTE_PROPOSAL_APPROVED, sanctionId));
 		publishResolved(dispute, now);
 		return adminViewOf(disputes.saveAndFlush(dispute), true);
@@ -532,10 +563,10 @@ public class DisputeService {
 	/**
 	 * @return the WARNING issued by APPLY_PENALTY, if any
 	 */
-	private Optional<UUID> applyOutcome(Dispute dispute, UUID moderatorId, Instant now) {
+	private Optional<UUID> applyOutcome(Dispute dispute, UUID moderatorId, boolean buyerPaymentVerified, Instant now) {
 		DisputeActions actions = dispute.resolutionActions();
 		String note = Objects.requireNonNull(dispute.getResolutionNote());
-		settleTransaction(dispute, actions, moderatorId, note);
+		settleTransaction(dispute, actions, new Settlement(moderatorId, note, buyerPaymentVerified, now));
 		if (dispute.getType() == DisputeType.NO_SHOW && dispute.getAppointmentId() != null) {
 			holds.settleNoShow(dispute.getAppointmentId(), dispute.getStatus() == DisputeStatus.RESOLVED_REJECTED);
 		}
@@ -555,40 +586,56 @@ public class DisputeService {
 		return Optional.empty();
 	}
 
-	private void settleTransaction(Dispute dispute, DisputeActions actions, UUID moderatorId, String note) {
-		boolean accepted = transactions.find(dispute.getTransactionId())
-			.map(transaction -> TransactionSnapshot.ACCEPTED.equals(transaction.status()))
-			.orElse(false);
-		if (actions.contains(DisputeAction.REFUND)) {
-			if (accepted) {
-				holds.settle(dispute.getTransactionId(), DisputeSettlement.CANCEL, moderatorId, note);
-			}
-			else {
-				refunds.request(dispute.getTransactionId(), RefundReason.DISPUTE_UPHELD, moderatorId);
-			}
-		}
-		else if (actions.contains(DisputeAction.RELEASE) && accepted) {
-			holds.settle(dispute.getTransactionId(), DisputeSettlement.COMPLETE, moderatorId, note);
-		}
-		else if (accepted) {
-			holds.settle(dispute.getTransactionId(), DisputeSettlement.RESUME, moderatorId, note);
-		}
+	private record Settlement(UUID moderatorId, String note, boolean buyerPaymentVerified, Instant now) {
+
 	}
 
 	/**
-	 * UC-AD-06 E3, checked when REFUND is proposed and again when it is approved.
+	 * SRS 1.2 FR-MD-07 a-c: the settling action, checked against where the money is.
 	 */
-	private void requireRefundable(Dispute dispute, DisputeActions actions) {
-		if (!actions.contains(DisputeAction.REFUND)) {
+	private void settleTransaction(Dispute dispute, DisputeActions actions, Settlement settlement) {
+		UUID transactionId = dispute.getTransactionId();
+		TradeMoney money = tradeMoneyOf(dispute);
+		DisputeAction action = actions.settlement().orElse(null);
+		if (action == DisputeAction.SELLER_REFUND) {
+			TransactionSnapshot transaction = transactions.find(transactionId).orElseThrow(DisputeService::notFound);
+			SellerRefundAmount owed = money.sellerRefund(settlement.buyerPaymentVerified());
+			sellerRefunds.open(new SellerRefundTerms(dispute.getId(), transactionId, owed.paymentId(),
+					transaction.sellerId(), transaction.buyerId(), owed.amount()), settlement.now());
+		}
+		else if (action == DisputeAction.CANCEL_TRADE) {
+			money.requireCancellable();
+		}
+		if (!money.isTradeAccepted()) {
+			if (action == DisputeAction.REFUND) {
+				refunds.request(transactionId, RefundReason.DISPUTE_UPHELD, settlement.moderatorId());
+			}
 			return;
 		}
-		payments.latestForTransaction(dispute.getTransactionId())
-			.filter(payment -> RELEASED.equals(payment.status()))
-			.ifPresent(payment -> {
-				throw new ConflictException(ErrorCodes.PAYMENT_ALREADY_RELEASED,
-						"The money was already paid out to the seller.",
-						Map.of("paymentId", payment.paymentId().toString()));
-			});
+		DisputeSettlement onTrade = switch (action) {
+			case REFUND, SELLER_REFUND, CANCEL_TRADE -> DisputeSettlement.CANCEL;
+			case RELEASE -> DisputeSettlement.COMPLETE;
+			case null, default -> DisputeSettlement.RESUME;
+		};
+		holds.settle(transactionId, onTrade, settlement.moderatorId(), settlement.note());
+	}
+
+	/**
+	 * UC-AD-06 E3 and E5, checked when REFUND is proposed and again when it is approved.
+	 */
+	private void requireRefundable(Dispute dispute, DisputeActions actions) {
+		if (actions.contains(DisputeAction.REFUND)) {
+			tradeMoneyOf(dispute).requireHeldForRefund();
+		}
+	}
+
+	private TradeMoney tradeMoneyOf(Dispute dispute) {
+		TransactionSnapshot transaction = transactions.find(dispute.getTransactionId())
+			.orElseThrow(DisputeService::notFound);
+		return payments.latestForTransaction(transaction.id())
+			.map(payment -> new TradeMoney(transaction.status(), transaction.price(), payment.paymentId(),
+					payment.method(), payment.status(), payment.amount()))
+			.orElseGet(() -> TradeMoney.withoutPayment(transaction.status(), transaction.price()));
 	}
 
 	private void publishResolved(Dispute dispute, Instant now) {
@@ -667,11 +714,19 @@ public class DisputeService {
 				dispute.getReviewId(), dispute.getAppointmentId(), dispute.getRaisedBy(), dispute.getAgainstUserId(),
 				dispute.getReasonCode(), dispute.getDescription(), dispute.getStatus(),
 				listOf(dispute.resolutionActions()), dispute.getResolutionNote(), dispute.getCreatedAt(),
-				dispute.getResolvedAt(), dispute.getWithdrawnAt(), mine);
+				dispute.getResolvedAt(), dispute.getWithdrawnAt(), mine,
+				sellerRefunds.ofDispute(dispute.getId()).orElse(null));
 	}
 
 	private AdminDisputeView adminViewOf(Dispute dispute, boolean withDetail) {
-		return adminViewOf(dispute, withDetail, namesOf(List.of(dispute)));
+		Optional<SellerRefundView> refund = sellerRefunds.ofDispute(dispute.getId());
+		return adminViewOf(dispute, withDetail, namesOf(List.of(dispute)),
+				refund.map(SellerRefundView::status).orElse(null), refund.orElse(null));
+	}
+
+	private AdminDisputeView adminRowOf(Dispute dispute, Map<UUID, String> names,
+			@Nullable SellerRefundStatus refundStatus) {
+		return adminViewOf(dispute, false, names, refundStatus, null);
 	}
 
 	/**
@@ -683,7 +738,8 @@ public class DisputeService {
 			.toList());
 	}
 
-	private AdminDisputeView adminViewOf(Dispute dispute, boolean withDetail, Map<UUID, String> names) {
+	private AdminDisputeView adminViewOf(Dispute dispute, boolean withDetail, Map<UUID, String> names,
+			@Nullable SellerRefundStatus refundStatus, @Nullable SellerRefundView refund) {
 		ProposalView proposal = dispute.proposal()
 			.map(found -> new ProposalView(found.outcome(), listOf(found.actions()), found.note(), found.proposedBy(),
 					found.proposedAt()))
@@ -698,7 +754,8 @@ public class DisputeService {
 				dispute.getApprovedBy(), dispute.isReputationReversed(), dispute.getCreatedAt(),
 				dispute.getResolvedAt(), dispute.getWithdrawnAt(), dispute.getVersion(),
 				withDetail ? transactions.find(dispute.getTransactionId()).orElse(null) : null,
-				withDetail ? payments.latestForTransaction(dispute.getTransactionId()).orElse(null) : null, evidence);
+				withDetail ? payments.latestForTransaction(dispute.getTransactionId()).orElse(null) : null, evidence,
+				refundStatus, refund);
 	}
 
 	private EvidenceView evidenceViewOf(EvidenceItem item) {

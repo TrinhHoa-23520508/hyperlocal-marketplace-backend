@@ -89,7 +89,7 @@ public class PaymentModuleApi implements AccountDeletionBlocker, RefundRequests,
 
 	private static PaymentSummary summaryOf(Payment p) {
 		return new PaymentSummary(p.getId(), p.getTransactionId(), p.getMethod().name(), p.getStatus().name(),
-				p.getProvider(), p.getAmount(), p.getFee(), p.totalAmount(), p.getCreatedAt());
+				p.getProvider(), p.getAmount(), p.getFee(), p.totalAmount(), p.getCreatedAt(), p.getSellerRefundedAt());
 	}
 
 }

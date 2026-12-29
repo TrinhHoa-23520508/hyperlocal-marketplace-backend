@@ -21,9 +21,10 @@ public interface PaymentLookup {
 	 * @param method BANK_TRANSFER_QR or SAFE_PAYMENT
 	 * @param status a state of {@code tab:sm-payment}
 	 * @param provider null for VietQR
+	 * @param sellerRefundedAt the seller refunded it directly after a dispute (FR-MD-07)
 	 */
 	record PaymentSummary(UUID paymentId, UUID transactionId, String method, String status, @Nullable String provider,
-			long amount, long fee, long total, Instant createdAt) {
+			long amount, long fee, long total, Instant createdAt, @Nullable Instant sellerRefundedAt) {
 
 	}
 

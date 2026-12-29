@@ -8,11 +8,13 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import vn.edu.uit.nearby.nearby_backend.identity.PasswordConfirmation;
+import vn.edu.uit.nearby.nearby_backend.payment.PayoutAccountSaved;
 import vn.edu.uit.nearby.nearby_backend.payment.domain.Payout;
 import vn.edu.uit.nearby.nearby_backend.payment.domain.PayoutStatus;
 import vn.edu.uit.nearby.nearby_backend.payment.domain.account.AccountNumber;
@@ -28,7 +30,8 @@ import vn.edu.uit.nearby.nearby_backend.payment.infrastructure.PayoutRepository;
  * UC-PM-02 (FR-PM-02, A24): the seller's payout account. Saving needs the account
  * password; the number is stored encrypted and only its last four digits are ever shown;
  * every save starts the {@code payment.payout_lock_hours_after_change} lock (DEC-PM-13).
- * A payout that failed goes back to PENDING once the seller saves an account.
+ * A payout that failed goes back to PENDING once the seller saves an account; a buyer's
+ * seller refund waiting for an account moves on ({@link PayoutAccountSaved}, FR-MD-07).
  */
 @Service
 public class PayoutAccountService {
@@ -49,8 +52,11 @@ public class PayoutAccountService {
 
 	private final PaymentBook book;
 
+	private final ApplicationEventPublisher events;
+
 	PayoutAccountService(PayoutAccountRepository accounts, PayoutRepository payouts, Banks banks, PayoutAccountKey key,
-			PasswordConfirmation passwords, PaymentParameters parameters, PaymentBook book) {
+			PasswordConfirmation passwords, PaymentParameters parameters, PaymentBook book,
+			ApplicationEventPublisher events) {
 		this.accounts = accounts;
 		this.payouts = payouts;
 		this.banks = banks;
@@ -58,6 +64,7 @@ public class PayoutAccountService {
 		this.passwords = passwords;
 		this.parameters = parameters;
 		this.book = book;
+		this.events = events;
 	}
 
 	@Transactional(readOnly = true)
@@ -91,6 +98,7 @@ public class PayoutAccountService {
 		PayoutAccount saved = accounts.saveAndFlush(PayoutAccount.open(command.userId(), bank, number, holder, cipher,
 				parameters.payoutLockAfterChange(), now));
 		requeueFailedPayouts(command.userId(), now);
+		events.publishEvent(new PayoutAccountSaved(command.userId(), now));
 		log.info("Payout account of user {} saved: {} {}", command.userId(), bank.shortName(), saved.maskedNumber());
 		return PayoutAccountView.of(saved);
 	}

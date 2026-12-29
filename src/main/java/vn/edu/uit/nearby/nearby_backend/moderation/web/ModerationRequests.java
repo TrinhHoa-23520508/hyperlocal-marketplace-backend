@@ -27,6 +27,7 @@ import vn.edu.uit.nearby.nearby_backend.moderation.domain.report.ReportTargetTyp
 import vn.edu.uit.nearby.nearby_backend.moderation.domain.sanction.AppealOutcome;
 import vn.edu.uit.nearby.nearby_backend.moderation.domain.sanction.NewSanction;
 import vn.edu.uit.nearby.nearby_backend.moderation.domain.sanction.SanctionType;
+import vn.edu.uit.nearby.nearby_backend.moderation.domain.sellerrefund.SellerRefundMethod;
 
 /**
  * The forms of A34, A35, A36 and W03, W06, W07 (dictionary field rules: report
@@ -169,13 +170,39 @@ final class ModerationRequests {
 
 	@Schema(name = "DisputeResolutionRequest")
 	record DisputeResolution(@NotNull Long version, @NotNull DisputeOutcome outcome,
-			@Schema(description = "REFUND or RELEASE make it a proposal for Finance") @Size(
-					max = 5) @Nullable List<@NotNull DisputeAction> actions,
-			@Size(max = 1000) @Nullable String note) {
+			@Schema(description = "REFUND or RELEASE make it a proposal for Finance; at most one of REFUND, "
+					+ "RELEASE, SELLER_REFUND, CANCEL_TRADE") @Size(
+							max = 7) @Nullable List<@NotNull DisputeAction> actions,
+			@Size(max = 1000) @Nullable String note,
+			@Schema(description = "SELLER_REFUND only: the moderator checked from the evidence that the buyer "
+					+ "paid; required when the payment is an unconfirmed VietQR or cash on a trade not "
+					+ "COMPLETED") @Nullable Boolean buyerPaymentVerified) {
+
+		boolean paymentVerified() {
+			return Boolean.TRUE.equals(buyerPaymentVerified);
+		}
 
 		List<DisputeAction> chosenActions() {
 			return actions == null ? List.of() : actions;
 		}
+
+	}
+
+	@Schema(name = "SellerRefundSentRequest")
+	record SellerRefundSent(@NotNull SellerRefundMethod method,
+			@Schema(description = "1 to 3 READY evidence photos of the transfer or the cash receipt") @NotNull @Size(
+					min = 1, max = 3) List<@NotNull UUID> imageIds) {
+
+	}
+
+	@Schema(name = "SellerRefundNotReceivedRequest")
+	record SellerRefundNotReceived(@Size(max = 500) @Nullable String note) {
+
+	}
+
+	@Schema(name = "SellerRefundStaffRequest")
+	record SellerRefundStaffAction(@Schema(description = "The refund version shown on W07") @NotNull Long version,
+			@Schema(description = "Why; written to the audit log") @Size(max = 500) @Nullable String reason) {
 
 	}
 
