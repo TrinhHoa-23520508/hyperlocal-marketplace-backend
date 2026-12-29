@@ -119,18 +119,21 @@ public class PaymentQueries {
 	 *
 	 * @param role PAYER when the caller paid, PAYEE when the caller received
 	 * @param provider null for VietQR
+	 * @param sellerRefundedAt when the seller refunded this payment directly after a
+	 * dispute (A25 "Người bán đã hoàn tiền"), otherwise null
 	 */
 	@Schema(name = "PaymentHistoryItem")
 	public record PaymentHistoryItem(UUID paymentId, UUID transactionId, PaymentRole role, PaymentMethod method,
 			PaymentStatus status, @Nullable String provider, long amount, long fee, long total, UUID counterpartId,
-			String counterpartName, Instant createdAt) {
+			String counterpartName, Instant createdAt, @Nullable Instant sellerRefundedAt) {
 
 		static PaymentHistoryItem of(Payment p, UUID userId, @Nullable UserSummary counterpart) {
 			boolean payer = p.getPayerId().equals(userId);
 			return new PaymentHistoryItem(p.getId(), p.getTransactionId(),
 					payer ? PaymentRole.PAYER : PaymentRole.PAYEE, p.getMethod(), p.getStatus(), p.getProvider(),
 					p.getAmount(), p.getFee(), p.totalAmount(), payer ? p.getPayeeId() : p.getPayerId(),
-					counterpart == null ? "Người dùng" : counterpart.displayName(), p.getCreatedAt());
+					counterpart == null ? "Người dùng" : counterpart.displayName(), p.getCreatedAt(),
+					p.getSellerRefundedAt());
 		}
 
 	}

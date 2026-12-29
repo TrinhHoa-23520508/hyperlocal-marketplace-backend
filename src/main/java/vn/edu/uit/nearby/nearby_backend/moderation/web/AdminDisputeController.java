@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -23,11 +24,14 @@ import vn.edu.uit.nearby.nearby_backend.moderation.application.DisputeService;
 import vn.edu.uit.nearby.nearby_backend.moderation.application.DisputeService.AdminDisputeView;
 import vn.edu.uit.nearby.nearby_backend.moderation.application.DisputeService.Decision;
 import vn.edu.uit.nearby.nearby_backend.moderation.application.DisputeService.QueueFilter;
+import vn.edu.uit.nearby.nearby_backend.moderation.application.SellerRefundService;
+import vn.edu.uit.nearby.nearby_backend.moderation.application.SellerRefundService.SellerRefundView;
 import vn.edu.uit.nearby.nearby_backend.moderation.domain.dispute.DisputeStatus;
 import vn.edu.uit.nearby.nearby_backend.moderation.domain.dispute.DisputeType;
 import vn.edu.uit.nearby.nearby_backend.moderation.web.ModerationRequests.AddEvidence;
 import vn.edu.uit.nearby.nearby_backend.moderation.web.ModerationRequests.DisputeResolution;
 import vn.edu.uit.nearby.nearby_backend.moderation.web.ModerationRequests.RejectProposal;
+import vn.edu.uit.nearby.nearby_backend.moderation.web.ModerationRequests.SellerRefundStaffAction;
 import vn.edu.uit.nearby.nearby_backend.moderation.web.ModerationRequests.VersionOnly;
 import vn.edu.uit.nearby.nearby_backend.shared.constant.ApiPaths;
 import vn.edu.uit.nearby.nearby_backend.shared.security.AdminPermissions;
@@ -46,8 +50,11 @@ public class AdminDisputeController {
 
 	private final DisputeService disputes;
 
-	public AdminDisputeController(DisputeService disputes) {
+	private final SellerRefundService sellerRefunds;
+
+	public AdminDisputeController(DisputeService disputes, SellerRefundService sellerRefunds) {
 		this.disputes = disputes;
+		this.sellerRefunds = sellerRefunds;
 	}
 
 	@Operation(operationId = "adminListDisputes",
@@ -60,9 +67,12 @@ public class AdminDisputeController {
 	public CursorPage<AdminDisputeView> list(@RequestParam(required = false) @Nullable DisputeStatus status,
 			@RequestParam(required = false) @Nullable DisputeType type,
 			@RequestParam(required = false) @Nullable Boolean awaitingApproval,
+			@Parameter(
+					description = "true: \"Cần xử lý hoàn tiền\", a seller refund is ESCALATED (SRS 1.2)") @RequestParam(
+							required = false) @Nullable Boolean sellerRefundAttention,
 			@RequestParam(required = false) @Nullable String cursor,
 			@RequestParam(required = false) @Nullable Integer limit) {
-		return disputes.page(new QueueFilter(status, type, awaitingApproval), cursor, limit);
+		return disputes.page(new QueueFilter(status, type, awaitingApproval, sellerRefundAttention), cursor, limit);
 	}
 
 	@Operation(operationId = "adminGetDispute",
@@ -118,12 +128,57 @@ public class AdminDisputeController {
 	@ApiResponse(responseCode = "404", description = "DISPUTE_NOT_FOUND")
 	@ApiResponse(responseCode = "409",
 			description = "DISPUTE_STATUS_CONFLICT: not IN_REVIEW or a proposal waits "
-					+ "| PAYMENT_ALREADY_RELEASED: REFUND after release (E3) | VERSION_CONFLICT")
+					+ "| PAYMENT_ALREADY_RELEASED: REFUND after release (E3) | NO_HELD_MONEY: REFUND but Nearby holds "
+					+ "no money (E5) | DISPUTE_ACTION_NOT_APPLICABLE: SELLER_REFUND or CANCEL_TRADE does not fit "
+					+ "where the money is, details.reason (E6) | VERSION_CONFLICT")
 	@ApiResponse(responseCode = "422",
-			description = "INVALID_DISPUTE_ACTION: REFUND with RELEASE, or an action that does not fit the type (R19)")
+			description = "INVALID_DISPUTE_ACTION: two of REFUND, RELEASE, SELLER_REFUND, CANCEL_TRADE, an action that "
+					+ "does not fit the type (R19), or SELLER_REFUND without UPHELD")
 	public AdminDisputeView resolve(@PathVariable UUID disputeId, @Valid @RequestBody DisputeResolution request) {
 		return disputes.decide(disputeId, new Decision(CurrentUser.requireId(), request.version(), request.outcome(),
-				Set.copyOf(request.chosenActions()), request.note()));
+				Set.copyOf(request.chosenActions()), request.note(), request.paymentVerified()));
+	}
+
+	@Operation(operationId = "adminExtendSellerRefund",
+			summary = "Give the seller one new deadline of seller_refund.pay_days (ESCALATED → REQUESTED, once; "
+					+ "UC-AD-06 A7)")
+	@PreAuthorize(AdminPermissions.DISPUTES_DECIDE)
+	@PostMapping("/{disputeId}/seller-refund/extend")
+	@ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
+	@ApiResponse(responseCode = "404", description = "SELLER_REFUND_NOT_FOUND")
+	@ApiResponse(responseCode = "409",
+			description = "SELLER_REFUND_STATE_CONFLICT: not ESCALATED or already extended | VERSION_CONFLICT")
+	@ApiResponse(responseCode = "422", description = "REASON_REQUIRED")
+	public SellerRefundView extendSellerRefund(@PathVariable UUID disputeId,
+			@Valid @RequestBody SellerRefundStaffAction request) {
+		return sellerRefunds.extend(CurrentUser.requireId(), disputeId, request.version(), request.reason());
+	}
+
+	@Operation(operationId = "adminCompleteSellerRefund",
+			summary = "The admin checked that the money arrived (ESCALATED → COMPLETED; UC-AD-06 A7)")
+	@PreAuthorize(AdminPermissions.DISPUTES_DECIDE)
+	@PostMapping("/{disputeId}/seller-refund/complete")
+	@ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
+	@ApiResponse(responseCode = "404", description = "SELLER_REFUND_NOT_FOUND")
+	@ApiResponse(responseCode = "409", description = "SELLER_REFUND_STATE_CONFLICT: not ESCALATED | VERSION_CONFLICT")
+	@ApiResponse(responseCode = "422", description = "REASON_REQUIRED")
+	public SellerRefundView completeSellerRefund(@PathVariable UUID disputeId,
+			@Valid @RequestBody SellerRefundStaffAction request) {
+		return sellerRefunds.complete(CurrentUser.requireId(), disputeId, request.version(), request.reason());
+	}
+
+	@Operation(operationId = "adminCloseSellerRefund",
+			summary = "Close a refund that cannot be collected (ESCALATED → CLOSED); a sanction, if any, is issued "
+					+ "separately (FR-MD-05)")
+	@PreAuthorize(AdminPermissions.DISPUTES_DECIDE)
+	@PostMapping("/{disputeId}/seller-refund/close")
+	@ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
+	@ApiResponse(responseCode = "404", description = "SELLER_REFUND_NOT_FOUND")
+	@ApiResponse(responseCode = "409", description = "SELLER_REFUND_STATE_CONFLICT: not ESCALATED | VERSION_CONFLICT")
+	@ApiResponse(responseCode = "422", description = "REASON_REQUIRED")
+	public SellerRefundView closeSellerRefund(@PathVariable UUID disputeId,
+			@Valid @RequestBody SellerRefundStaffAction request) {
+		return sellerRefunds.close(CurrentUser.requireId(), disputeId, request.version(), request.reason());
 	}
 
 	@Operation(operationId = "adminApproveDisputeProposal",

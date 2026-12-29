@@ -47,6 +47,45 @@ class ModerationSchemaIntegrationTests {
 					"INAPPROPRIATE_CONTENT", "OTHER");
 	}
 
+	@Test
+	@DisplayName("V25: the seller_refund.* parameters of tab:params are seeded")
+	void sellerRefundParametersAreSeeded() {
+		assertThat(jdbc.sql("SELECT key, value FROM app_parameters WHERE key LIKE 'seller_refund.%'")
+			.query((rs, row) -> rs.getString(1) + "=" + rs.getString(2))
+			.list()).containsExactlyInAnyOrder("seller_refund.pay_days=3", "seller_refund.account_wait_days=7",
+					"seller_refund.seller_reminder_hours=24", "seller_refund.buyer_reminder_hours=24",
+					"seller_refund.auto_confirm_hours=72");
+	}
+
+	@Test
+	@DisplayName("V25: SENT needs 1-3 photos and buyer and seller differ (CHECKs run before the dispute FK)")
+	void sellerRefundShapeIsChecked() {
+		String insert = """
+				INSERT INTO seller_refunds (id, dispute_id, transaction_id, seller_id, buyer_id, amount, status, due_at,
+				                            method, sent_at, proof_keys)
+				VALUES (:id, :dispute, gen_random_uuid(), :seller, :buyer, 1000, 'SENT', now(), :method, now(),
+				        CAST(:keys AS varchar(200)[]))""";
+		assertThatThrownBy(() -> jdbc.sql(insert)
+			.param("id", UUID.randomUUID())
+			.param("dispute", UUID.randomUUID())
+			.param("seller", UUID.randomUUID())
+			.param("buyer", UUID.randomUUID())
+			.param("method", "CASH")
+			.param("keys", "{}")
+			.update()).isInstanceOf(DataIntegrityViolationException.class)
+			.hasMessageContaining("seller_refunds_sent_chk");
+		UUID same = UUID.randomUUID();
+		assertThatThrownBy(() -> jdbc.sql(insert)
+			.param("id", UUID.randomUUID())
+			.param("dispute", UUID.randomUUID())
+			.param("seller", same)
+			.param("buyer", same)
+			.param("method", "CASH")
+			.param("keys", "{a}")
+			.update()).isInstanceOf(DataIntegrityViolationException.class)
+			.hasMessageContaining("seller_refunds_parties_differ_chk");
+	}
+
 	@Nested
 	@DisplayName("reports")
 	class Reports {

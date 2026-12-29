@@ -104,7 +104,7 @@ Keep `transactionVersion`: the transaction's `version` changes whenever the paym
 | 2 | `GET /banks` | `[{bin, code, shortName, name}]` for the picker | — |
 | 3 | `PUT /users/me/payout-account` `{bankBin, accountNumber, accountHolderName, password}` | 200 `{bankBin, bankName, maskedAccountNumber: "•••• 6789", accountHolderName: "NGUYEN VAN A", payoutLockedUntil, updatedAt}` | 400 `CURRENT_PASSWORD_INVALID`, `INVALID_BANK`, `INVALID_ACCOUNT_NUMBER`, `VALIDATION_FAILED`; 503 `PAYOUT_ACCOUNT_UNAVAILABLE` |
 
-Tell the seller that payouts wait until `payoutLockedUntil` (24 h after every save). Never keep the typed number after the call.
+Tell the seller that payouts wait until `payoutLockedUntil` (24 h after every save). Never keep the typed number after the call. Every save publishes `PayoutAccountSaved`: a buyer waiting for a seller refund (moderation FW8, WAITING_ACCOUNT) moves on to REQUESTED.
 
 ### FP3. VietQR (UC-PM-03/04; A23, then A22 for the seller)
 
@@ -164,7 +164,7 @@ When the transaction is cancelled or expires, or a sanction or an upheld dispute
 
 ### FP9. History and receipt (UC-PM-06; A25)
 
-`GET /payments?role=` (PAYER: what I paid, PAYEE: what I received) → rows `{paymentId, transactionId, role, method, status, provider, amount, fee, total, counterpartId, counterpartName, createdAt}`; tap → `GET /payments/{paymentId}` adds `paymentCode`, `transferMemo`, `qrPayload`, `paymentUrl` (PENDING only), the times, `failureCode`, `sellerBankName`, `sellerMaskedAccount`, `refund`, `payout` (seller only). Empty list: "Chưa có thanh toán".
+`GET /payments?role=` (PAYER: what I paid, PAYEE: what I received) → rows `{paymentId, transactionId, role, method, status, provider, amount, fee, total, counterpartId, counterpartName, createdAt, sellerRefundedAt}`; tap → `GET /payments/{paymentId}` adds `paymentCode`, `transferMemo`, `qrPayload`, `paymentUrl` (PENDING only), the times, `failureCode`, `sellerBankName`, `sellerMaskedAccount`, `refund`, `payout` (seller only). Empty list: "Chưa có thanh toán". `sellerRefundedAt` (VietQR only, else absent): the seller refunded this transfer after an upheld dispute (moderation FW8); show "Người bán đã hoàn tiền" next to CONFIRMED_BY_SELLER. The payment status itself never changes.
 
 ### FP10. Finance (FR-AD-09; W08, FINANCE or SUPER_ADMIN, admin-web session)
 
@@ -235,8 +235,9 @@ SANDBOX (local only): `POST /api/v1/payments/webhooks/sandbox` with header `X-Sa
 | `PayoutFailed` | FAILED | — (requeued on the next account save) |
 | `TransferConfirmed` | CONFIRMED_BY_SELLER | chat message |
 | `PayoutAccountRequired` | released without a payout account | notification `PAYOUT_ACCOUNT_REQUIRED` |
+| `PayoutAccountSaved` | every payout account save | moderation (seller refund WAITING_ACCOUNT → REQUESTED) |
 
-Consumed: `TransactionCompleted` (release), `TransactionCancelled` (cause `SANCTION` → reason SANCTION), `TransactionExpired` (void, close, refund), `AccountDeleted` (payout accounts shredded). Facades: `PaymentLookup` (latest payment of a transaction), `RefundRequests` (Moderation, PM-W1), `FinanceOperations` (Admin Console, PM-W2); SPI implemented: `identity.AccountDeletionBlocker` (`PAYMENT_HELD`, `PAYOUT_PENDING`). Uses `transaction.TransactionLookup`, `TransactionPaymentStatus` (`record`, `recordMethod`) and `identity.PasswordConfirmation`.
+Consumed: `TransactionCompleted` (release), `TransactionCancelled` (cause `SANCTION` → reason SANCTION), `TransactionExpired` (void, close, refund), `AccountDeleted` (payout accounts shredded). Facades: `PaymentLookup` (latest payment of a transaction), `RefundRequests` (Moderation, PM-W1), `RefundTransfers` (Moderation seller refunds: does the buyer have a payout account, the VietQR from seller to buyer, marking `seller_refunded_at`; nothing reaches the ledger), `FinanceOperations` (Admin Console, PM-W2); SPI implemented: `identity.AccountDeletionBlocker` (`PAYMENT_HELD`, `PAYOUT_PENDING`). Uses `transaction.TransactionLookup`, `TransactionPaymentStatus` (`record`, `recordMethod`) and `identity.PasswordConfirmation`.
 
 ## Waits for other modules
 
@@ -274,4 +275,6 @@ All are safe to run twice; ShedLock waits for X-W2.
 
 ## Breaking changes
 
-None.
+| Date | Change | What the client must do |
+|---|---|---|
+| 2026-12-29 | Additive (SRS 1.2): `PaymentHistoryItem` and the `summary` of `PaymentDetail` carry `sellerRefundedAt` | Optional label on A25 |

@@ -216,11 +216,12 @@ class DisputeFlowIntegrationTests extends ModerationTestSupport {
 		}
 
 		@Test
-		@DisplayName("steps 5–7: REFUND waits for Finance; the proposer cannot approve; Finance's approval "
-				+ "cancels the ACCEPTED transaction")
+		@DisplayName("steps 5–7: REFUND of held money waits for Finance; the proposer cannot approve; Finance's "
+				+ "approval cancels the ACCEPTED transaction")
 		void refundsAfterApproval() {
 			UUID buyer = user();
 			UUID transactionId = transaction(buyer, user(), "ACCEPTED");
+			heldPayment(transactionId);
 			PartyDisputeView dispute = disputes.open(transactionDispute(buyer, transactionId));
 
 			AdminDisputeView proposed = decide(dispute.id(), DisputeOutcome.UPHELD, Set.of(DisputeAction.REFUND));
@@ -261,6 +262,7 @@ class DisputeFlowIntegrationTests extends ModerationTestSupport {
 		void rejectsProposal() {
 			UUID buyer = user();
 			UUID transactionId = transaction(buyer, user(), "ACCEPTED");
+			heldPayment(transactionId);
 			PartyDisputeView dispute = disputes.open(transactionDispute(buyer, transactionId));
 			AdminDisputeView proposed = decide(dispute.id(), DisputeOutcome.UPHELD, Set.of(DisputeAction.REFUND));
 
@@ -317,7 +319,9 @@ class DisputeFlowIntegrationTests extends ModerationTestSupport {
 		@DisplayName("W07: the Finance queue lists disputes waiting for approval")
 		void listsAwaitingApproval() {
 			UUID buyer = user();
-			PartyDisputeView dispute = disputes.open(transactionDispute(buyer, transaction(buyer, user(), "ACCEPTED")));
+			UUID transactionId = transaction(buyer, user(), "ACCEPTED");
+			heldPayment(transactionId);
+			PartyDisputeView dispute = disputes.open(transactionDispute(buyer, transactionId));
 			decide(dispute.id(), DisputeOutcome.UPHELD, Set.of(DisputeAction.REFUND));
 
 			List<AdminDisputeView> waiting = disputes.page(new QueueFilter(null, null, true), null, 100).items();

@@ -140,6 +140,8 @@ public final class ApiPaths {
 
 	public static final String DISPUTE_DETAIL = DISPUTES_BASE + "/{disputeId}";
 
+	public static final String DISPUTE_SELLER_REFUND = DISPUTE_DETAIL + "/seller-refund";
+
 	public static final String SANCTIONS_BASE = API_V1 + "/sanctions";
 
 	public static final String MY_SANCTIONS = SANCTIONS_BASE + "/mine";

@@ -125,6 +125,52 @@ public abstract class ModerationTestSupport {
 		return id;
 	}
 
+	/**
+	 * A Safe Payment of the transaction's price held by Nearby (SUCCEEDED_HELD): the
+	 * money a REFUND needs (SRS 1.2 FR-MD-07 a).
+	 */
+	protected UUID heldPayment(UUID transactionId) {
+		UUID id = UUID.randomUUID();
+		jdbc.sql(
+				"""
+						INSERT INTO payments (id, transaction_id, payer_id, payee_id, method, status, amount, fee, provider,
+						                      gateway_order_id)
+						SELECT :id, t.id, t.buyer_id, t.seller_id, 'SAFE_PAYMENT', 'SUCCEEDED_HELD', :price, 0, 'SANDBOX', :order
+						FROM transactions t WHERE t.id = :tx""")
+			.param("id", id)
+			.param("tx", transactionId)
+			.param("price", PRICE)
+			.param("order", id.toString().substring(0, 20))
+			.update();
+		return id;
+	}
+
+	/**
+	 * A VietQR transfer the seller confirmed (CONFIRMED_BY_SELLER): money the seller
+	 * holds, which only SELLER_REFUND returns (SRS 1.2 FR-MD-07 b).
+	 */
+	protected UUID confirmedQrPayment(UUID transactionId) {
+		UUID account = UUID.randomUUID();
+		jdbc.sql("""
+				INSERT INTO payout_accounts (id, user_id, bank_bin, bank_name, account_number_enc, account_last4,
+				                             account_holder_name)
+				SELECT :id, t.seller_id, '970436', 'Vietcombank', '\\x00', '1234', 'NGUYEN VAN B'
+				FROM transactions t WHERE t.id = :tx""").param("id", account).param("tx", transactionId).update();
+		UUID id = UUID.randomUUID();
+		jdbc.sql("""
+				INSERT INTO payments (id, transaction_id, payer_id, payee_id, method, status, amount, qr_payload,
+				                      transfer_memo, payout_account_id, confirmed_at)
+				SELECT :id, t.id, t.buyer_id, t.seller_id, 'BANK_TRANSFER_QR', 'CONFIRMED_BY_SELLER', :price, '000201',
+				       'HL-TEST', :account, now()
+				FROM transactions t WHERE t.id = :tx""")
+			.param("id", id)
+			.param("tx", transactionId)
+			.param("price", PRICE)
+			.param("account", account)
+			.update();
+		return id;
+	}
+
 	protected void endedAt(UUID transactionId, Instant at) {
 		jdbc.sql("""
 				UPDATE transactions SET completed_at = CASE WHEN status = 'COMPLETED' THEN CAST(:at AS timestamptz) END,

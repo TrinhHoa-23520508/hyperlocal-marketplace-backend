@@ -1,6 +1,7 @@
 package vn.edu.uit.nearby.nearby_backend.moderation.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -25,6 +26,8 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import com.jayway.jsonpath.JsonPath;
 
 import vn.edu.uit.nearby.nearby_backend.moderation.application.ModerationTestSupport;
+import vn.edu.uit.nearby.nearby_backend.payment.application.PayoutAccountService;
+import vn.edu.uit.nearby.nearby_backend.payment.application.PayoutAccountService.SaveAccount;
 import vn.edu.uit.nearby.nearby_backend.shared.constant.Roles;
 import vn.edu.uit.nearby.nearby_backend.shared.constant.SecurityConstants;
 import vn.edu.uit.nearby.nearby_backend.shared.constant.StorageKeyPrefixes;
@@ -49,6 +52,9 @@ class ModerationApiIntegrationTests extends ModerationTestSupport {
 
 	@Autowired
 	TokenService tokens;
+
+	@Autowired
+	PayoutAccountService payoutAccounts;
 
 	private String bearer(UUID userId) {
 		return SecurityConstants.BEARER_PREFIX + tokens.issueAccessToken(userId, Roles.USER).value();
@@ -433,6 +439,7 @@ class ModerationApiIntegrationTests extends ModerationTestSupport {
 		void twoPersonRule() throws Exception {
 			UUID buyer = user();
 			UUID transactionId = transaction(buyer, user(), "ACCEPTED");
+			heldPayment(transactionId);
 			String disputeId = openPaymentDispute(buyer, transactionId);
 			UUID moderatorId = UUID.randomUUID();
 			String moderatorBearer = staff(moderatorId, AdminRole.MODERATOR);
@@ -458,6 +465,74 @@ class ModerationApiIntegrationTests extends ModerationTestSupport {
 				.andExpect(jsonPath("$.status").value("RESOLVED_UPHELD"));
 
 			assertThat(transactionStatus(transactionId)).isEqualTo("CANCELLED");
+		}
+
+		@Test
+		@DisplayName("SRS 1.2 A5: SELLER_REFUND resolves at once; W07 and A35 show it; QR for the seller only; "
+				+ "\"Tôi đã hoàn tiền\" needs 1-3 photos; the buyer confirms")
+		void sellerRefund() throws Exception {
+			UUID buyer = user();
+			UUID seller = user();
+			UUID transactionId = transaction(buyer, seller, "COMPLETED");
+			confirmedQrPayment(transactionId);
+			payoutAccounts.save(new SaveAccount(buyer, "970436", "0123456789", "Nguyen Van A", PASSWORD));
+			String disputeId = openPaymentDispute(buyer, transactionId);
+			String moderatorBearer = staff(UUID.randomUUID(), AdminRole.MODERATOR);
+			send(post("/api/v1/admin/disputes/{id}/claim", disputeId), moderatorBearer, "{\"version\":0}")
+				.andExpect(status().isOk());
+
+			send(post("/api/v1/admin/disputes/{id}/resolution", disputeId), moderatorBearer, """
+					{"version":1,"outcome":"UPHELD","actions":["SELLER_REFUND"],"note":"Người bán phải hoàn tiền"}""")
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.status").value("RESOLVED_UPHELD"))
+				.andExpect(jsonPath("$.sellerRefundStatus").value("REQUESTED"));
+			read("/api/v1/admin/disputes?sellerRefundAttention=true", moderatorBearer).andExpect(status().isOk())
+				.andExpect(jsonPath("$.items[*].id", not(hasItem(disputeId))));
+			read("/api/v1/disputes/{id}", bearer(buyer), disputeId).andExpect(status().isOk())
+				.andExpect(jsonPath("$.sellerRefund.status").value("REQUESTED"))
+				.andExpect(jsonPath("$.sellerRefund.amount").value(PRICE));
+
+			read("/api/v1/disputes/{id}/seller-refund/qr", bearer(seller), disputeId).andExpect(status().isOk())
+				.andExpect(jsonPath("$.amount").value(PRICE))
+				.andExpect(jsonPath("$.maskedAccountNumber").value(endsWith("6789")));
+			read("/api/v1/disputes/{id}/seller-refund/qr", bearer(buyer), disputeId).andExpect(status().isForbidden())
+				.andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
+			read("/api/v1/disputes/{id}/seller-refund/qr", bearer(user()), disputeId).andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.code").value("SELLER_REFUND_NOT_FOUND"));
+
+			send(post("/api/v1/disputes/{id}/seller-refund/sent", disputeId), bearer(seller),
+					"{\"method\":\"BANK_TRANSFER\",\"imageIds\":[]}")
+				.andExpect(status().isBadRequest())
+				.andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON));
+			send(post("/api/v1/disputes/{id}/seller-refund/sent", disputeId), bearer(seller),
+					"{\"method\":\"BANK_TRANSFER\",\"imageIds\":[\"%s\"]}".formatted(readyImage(seller)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.status").value("SENT"))
+				.andExpect(jsonPath("$.proofUrls.length()").value(1));
+			send(post("/api/v1/disputes/{id}/seller-refund/confirm", disputeId), bearer(seller), "{}")
+				.andExpect(status().isForbidden());
+			send(post("/api/v1/disputes/{id}/seller-refund/confirm", disputeId), bearer(buyer), "{}")
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.status").value("COMPLETED"))
+				.andExpect(jsonPath("$.completion").value("BUYER_CONFIRMED"));
+			send(post("/api/v1/admin/disputes/{id}/seller-refund/close", disputeId), moderatorBearer,
+					"{\"version\":99,\"reason\":\"x\"}")
+				.andExpect(status().isConflict());
+		}
+
+		@Test
+		@DisplayName("SRS 1.2 E5: REFUND without held money is 409 NO_HELD_MONEY")
+		void refundWithoutHeldMoney() throws Exception {
+			UUID buyer = user();
+			String disputeId = openPaymentDispute(buyer, transaction(buyer, user(), "ACCEPTED"));
+			String moderatorBearer = staff(UUID.randomUUID(), AdminRole.MODERATOR);
+			send(post("/api/v1/admin/disputes/{id}/claim", disputeId), moderatorBearer, "{\"version\":0}")
+				.andExpect(status().isOk());
+
+			send(post("/api/v1/admin/disputes/{id}/resolution", disputeId), moderatorBearer, """
+					{"version":1,"outcome":"UPHELD","actions":["REFUND"],"note":"Hoàn tiền"}""")
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.code").value("NO_HELD_MONEY"));
 		}
 
 		@Test

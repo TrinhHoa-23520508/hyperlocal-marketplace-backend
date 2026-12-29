@@ -20,6 +20,7 @@ import vn.edu.uit.nearby.nearby_backend.moderation.DisputeWithdrawn;
 import vn.edu.uit.nearby.nearby_backend.moderation.ReportDismissed;
 import vn.edu.uit.nearby.nearby_backend.moderation.ReportUpheld;
 import vn.edu.uit.nearby.nearby_backend.moderation.SanctionIssued;
+import vn.edu.uit.nearby.nearby_backend.moderation.SellerRefundChanged;
 import vn.edu.uit.nearby.nearby_backend.transaction.TransactionSnapshot;
 
 /**
@@ -101,6 +102,50 @@ class ModerationNotifications {
 	@ApplicationModuleListener
 	void onDisputeWithdrawn(DisputeWithdrawn e) {
 		notifyDispute(e.againstUserId(), e.disputeId(), e.transactionId(), "đã được rút", "DisputeWithdrawn",
+				e.occurredAt());
+	}
+
+	/**
+	 * SRS 1.2 {@code tab:events} {@code SellerRefundChanged}: who is told at each step of
+	 * {@code tab:sm-seller-refund}; the notification opens the dispute (A35). Never the
+	 * buyer's account.
+	 */
+	@ApplicationModuleListener
+	void onSellerRefundChanged(SellerRefundChanged e) {
+		String amount = TradeContext.price(e.amount());
+		String due = e.dueAt() == null ? "" : TradeContext.time(e.dueAt());
+		switch (e.stage()) {
+			case REQUESTED -> {
+				notifyRefund(e, e.sellerId(), "bạn cần hoàn " + amount + " cho người mua trước " + due);
+				notifyRefund(e, e.buyerId(), "người bán cần hoàn " + amount + " cho bạn trước " + due);
+			}
+			case ACCOUNT_NEEDED -> {
+				notifyRefund(e, e.sellerId(),
+						"bạn cần hoàn " + amount + " cho người mua; người mua đang thêm tài khoản nhận tiền");
+				notifyRefund(e, e.buyerId(), "hãy thêm tài khoản nhận tiền để nhận " + amount
+						+ " tiền hoàn; người bán sẽ thấy số tài khoản này trong mã QR");
+			}
+			case ACCOUNT_ADDED ->
+				notifyRefund(e, e.sellerId(), "người mua đã thêm tài khoản, hãy hoàn " + amount + " trước " + due);
+			case SELLER_REMINDER ->
+				notifyRefund(e, e.sellerId(), "sắp đến hạn hoàn " + amount + " cho người mua (" + due + ")");
+			case SENT -> notifyRefund(e, e.buyerId(), "người bán báo đã hoàn " + amount + ", hãy kiểm tra và xác nhận");
+			case BUYER_REMINDER ->
+				notifyRefund(e, e.buyerId(), "hãy xác nhận bạn đã nhận " + amount + " tiền hoàn từ người bán");
+			case COMPLETED -> notifyBoth(e, "việc hoàn " + amount + " đã hoàn tất");
+			case ESCALATED -> notifyBoth(e, "việc hoàn tiền đã được chuyển cho Nearby xử lý");
+			case EXTENDED -> notifyBoth(e, "Nearby đã gia hạn việc hoàn tiền tới " + due);
+			case CLOSED -> notifyBoth(e, "yêu cầu hoàn tiền đã được đóng");
+		}
+	}
+
+	private void notifyBoth(SellerRefundChanged e, String outcome) {
+		notifyRefund(e, e.sellerId(), outcome);
+		notifyRefund(e, e.buyerId(), outcome);
+	}
+
+	private void notifyRefund(SellerRefundChanged e, UUID recipient, String outcome) {
+		notifyDispute(recipient, e.disputeId(), e.transactionId(), outcome, "SellerRefundChanged." + e.stage().name(),
 				e.occurredAt());
 	}
 

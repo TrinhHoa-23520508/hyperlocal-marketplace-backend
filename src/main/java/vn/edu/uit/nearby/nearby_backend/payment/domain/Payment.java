@@ -108,6 +108,9 @@ public class Payment {
 	@Column(name = "refunded_at")
 	private @Nullable Instant refundedAt;
 
+	@Column(name = "seller_refunded_at")
+	private @Nullable Instant sellerRefundedAt;
+
 	@Column(name = "failure_code")
 	private @Nullable String failureCode;
 
@@ -303,6 +306,17 @@ public class Payment {
 	public void retryRefund(Instant now) {
 		if (status == PaymentStatus.REFUND_FAILED) {
 			moveTo(PaymentStatus.REFUND_PENDING, now);
+		}
+	}
+
+	/**
+	 * FR-MD-07 (SRS 1.2): the seller refunded the buyer directly after a dispute. The
+	 * platform never held this money, so the status and the ledger stay as they are.
+	 */
+	public void markSellerRefunded(Instant now) {
+		if (sellerRefundedAt == null) {
+			sellerRefundedAt = truncated(now);
+			touch(now);
 		}
 	}
 

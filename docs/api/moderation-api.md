@@ -6,6 +6,8 @@ This is the contract of the R1 `moderation` module (SRS "Kiểm duyệt và tran
 
 | Date | Change | What the client must do |
 |---|---|---|
+| 2026-12-29 | **Behaviour change** (SRS 1.2 FR-MD-07 a): `REFUND` is accepted only when Nearby holds the money (Safe Payment `SUCCEEDED_HELD`). For a VietQR transfer, cash or no payment it is now `409 NO_HELD_MONEY` instead of a refund that did nothing; a released payment stays `409 PAYMENT_ALREADY_RELEASED` | W07 offers REFUND only for held money; for money the seller received use `SELLER_REFUND` |
+| 2026-12-29 | Additive (SRS 1.2 FR-MD-07 b-c, UC-AD-06 A5-A7): new actions `SELLER_REFUND` (UPHELD only, no Finance step) and `CANCEL_TRADE`; `resolution` takes `buyerPaymentVerified`; `PartyDisputeView.sellerRefund`, `AdminDisputeView.sellerRefundStatus` + `sellerRefund`; `GET /admin/disputes?sellerRefundAttention=true`; endpoints 37-43; push `DISPUTE_UPDATE` at each refund step; new errors `NO_HELD_MONEY`, `DISPUTE_ACTION_NOT_APPLICABLE`, `SELLER_REFUND_STATE_CONFLICT`, `SELLER_REFUND_NOT_FOUND`; account deletion blocked with `SELLER_REFUND_PENDING` while a refund is open | A35 shows the refund card (flow FM2 step 7); W07 flow FW8 |
 | 2026-12-09 | Additive (BG-1): `GET /admin/sanctions` rows are `AdminSanctionView`, the `SanctionView` fields plus `userName` and `issuedByName`; `AppealView` carries `userName` (the appellant). Absent for an unknown account, "Người dùng đã xoá" for a deleted one. The user's own `SanctionView` is unchanged and never names the moderator | W06 shows the names instead of shortened ids |
 | 2026-12-07 | Additive: W03 rows (`QueueItem`) carry `targetUserName` and `reporterName`; W07 views (`AdminDisputeView`) carry `raisedByName` and `againstUserName` (UI-G3). Each is absent for an unknown account and "Người dùng đã xoá" for a deleted one | Show the names instead of shortened ids; open W05 by id as before |
 | 2026-12-07 | Additive: a moderator's admin-web token may upload evidence photos through `/api/v1/evidence-images/*` and attach them with `POST /admin/disputes/{id}/evidence` (UI-G4, now covered by a test) | W07 "Thêm bằng chứng" uses the same two-step upload as A35 |
@@ -106,6 +108,13 @@ As [`identity-api.md`](identity-api.md): JSON, `Authorization: Bearer <accessTok
 | 34 | `POST /api/v1/admin/disputes/{disputeId}/approve` | DISPUTES_APPROVE_MONEY | 200 | D7 |
 | 35 | `POST /api/v1/admin/disputes/{disputeId}/reject-proposal` | DISPUTES_APPROVE_MONEY | 200 | UC-AD-06 A4 |
 | 36 | `GET /api/v1/admin/users/{userId}/360` | USER_360_VIEW | 200 (audited) | FR-MD-09, W05 |
+| 37 | `GET /api/v1/disputes/{disputeId}/seller-refund/qr` | seller of the refund | 200 `TransferQr` | FR-MD-07 b, A35 |
+| 38 | `POST /api/v1/disputes/{disputeId}/seller-refund/sent` | seller | 200 `SellerRefund` | FR-MD-07 b, A35 |
+| 39 | `POST /api/v1/disputes/{disputeId}/seller-refund/confirm` | buyer | 200 `SellerRefund` | FR-MD-07 b, A35 |
+| 40 | `POST /api/v1/disputes/{disputeId}/seller-refund/not-received` | buyer | 200 `SellerRefund` | FR-MD-07 b, A35 |
+| 41 | `POST /api/v1/admin/disputes/{disputeId}/seller-refund/extend` | DISPUTES_DECIDE | 200 (audited) | UC-AD-06 A7, W07 |
+| 42 | `POST /api/v1/admin/disputes/{disputeId}/seller-refund/complete` | DISPUTES_DECIDE | 200 (audited) | UC-AD-06 A7, W07 |
+| 43 | `POST /api/v1/admin/disputes/{disputeId}/seller-refund/close` | DISPUTES_DECIDE | 200 (audited) | UC-AD-06 A7, W07 |
 
 Permissions follow `tab:perm-admin`: MODERATOR and SUPER_ADMIN have W03, W05, W06 and W07; FINANCE has the W07 money actions and reads W07 to take them; SUPPORT has none of these.
 
@@ -133,6 +142,9 @@ Permissions follow `tab:perm-admin`: MODERATOR and SUPER_ADMIN have W03, W05, W0
 | 4 | "Bổ sung bằng chứng" | `POST /disputes/{id}/evidence` `{text?, imageIds?}` | `201` | `409 DISPUTE_STATUS_CONFLICT` |
 | 5 | "Rút khiếu nại" (only the one who raised it, only OPEN) | `POST /disputes/{id}/withdraw` | `WITHDRAWN`; the trade resumes. A withdrawn NO_SHOW dispute confirms the no-show | `409 DISPUTE_STATUS_CONFLICT` |
 | 6 | Updates | push `DISPUTE_UPDATE` (other party on open/withdraw, both on resolve) | Opens the dispute | — |
+| 7 | Refund card when `sellerRefund` is set (SELLER_REFUND decided) | `GET /disputes/{id}` → `sellerRefund{status, amount, dueAt, accountDeadlineAt, method, proofUrls, transferMemo, ...}` | Seller: "Hoàn X ₫ trước {dueAt}", QR (`GET .../seller-refund/qr`), "Tôi đã hoàn tiền" (`POST .../sent` `{method: BANK_TRANSFER \| CASH, imageIds: 1-3}`). Buyer, WAITING_ACCOUNT: "Thêm tài khoản nhận tiền" (payment-api `PUT /payout-accounts/me`). Buyer, SENT: "Đã nhận" (`POST .../confirm`) or "Chưa nhận được" (`POST .../not-received` `{note ≤ 500}`) | `409 SELLER_REFUND_STATE_CONFLICT` (wrong step, BANK_TRANSFER/QR before the buyer has an account), `403 ACCESS_DENIED` (the other party's button), `404 SELLER_REFUND_NOT_FOUND` (not a party), `400` 0 or > 3 photos |
+
+The refund screen never shows the buyer's full account number: the QR carries it, the card shows `maskedAccountNumber`, the bank and the holder name. The buyer may also be paid in cash (method `CASH`), the only option while WAITING_ACCOUNT.
 
 Who may open: TRANSACTION/PAYMENT a party of the trade; REVIEW the person reviewed, against the reviewer, within 7 days of publication; NO_SHOW the person reported absent, before the contest deadline (D5).
 
@@ -194,7 +206,7 @@ sequenceDiagram
 | 2 | "Nhận xử lý" | `POST /admin/disputes/{id}/claim` `{version}` | IN_REVIEW | `403 SAME_OPERATOR_FORBIDDEN` (a party) |
 | 3 | Detail and chat | `GET /admin/disputes/{id}`, `GET /admin/disputes/{id}/transcript` (audited) | Both parties' evidence, trade, payment, proposal | — |
 | 4 | Own evidence | `POST /admin/disputes/{id}/evidence` `{text?, imageIds?}` | — | — |
-| 5 | Decide UPHELD/REJECTED with actions (REFUND, RELEASE, RESTORE_SCORE, HIDE_REVIEW, APPLY_PENALTY) and a note | `POST /admin/disputes/{id}/resolution` `{version, outcome, actions, note}` | Without REFUND/RELEASE: RESOLVED_* now. With one: stays IN_REVIEW with `proposal` | `422 INVALID_DISPUTE_ACTION`, `409 PAYMENT_ALREADY_RELEASED` |
+| 5 | Decide UPHELD/REJECTED with actions (REFUND, RELEASE, SELLER_REFUND, CANCEL_TRADE, RESTORE_SCORE, HIDE_REVIEW, APPLY_PENALTY; at most one of the first four) and a note | `POST /admin/disputes/{id}/resolution` `{version, outcome, actions, note, buyerPaymentVerified?}` | Without REFUND/RELEASE: RESOLVED_* now. With one: stays IN_REVIEW with `proposal` | `422 INVALID_DISPUTE_ACTION`, `409 PAYMENT_ALREADY_RELEASED`, `409 NO_HELD_MONEY` (REFUND without held money), `409 DISPUTE_ACTION_NOT_APPLICABLE` (see FW8), `400 VALIDATION_FAILED` field `buyerPaymentVerified` |
 | 6 | Finance queue | `GET /admin/disputes?awaitingApproval=true` (FINANCE) | Proposals waiting | — |
 | 7 | "Duyệt" / "Từ chối" | `POST /admin/disputes/{id}/approve` `{version}` / `reject-proposal` `{version, reason}` | Approve: the money action runs, RESOLVED_*. Reject: back to IN_REVIEW without proposal | `403 SAME_OPERATOR_FORBIDDEN` (proposer or party), `409 PAYMENT_ALREADY_RELEASED` |
 
@@ -211,7 +223,48 @@ sequenceDiagram
   D-->>F: RESOLVED_UPHELD (trade cancelled / refund requested)
 ```
 
-Effects of the actions: REFUND on an ACCEPTED trade cancels it (Payment refunds a held payment); after completion it asks Payment for a `DISPUTE_UPHELD` refund. RELEASE on an ACCEPTED trade completes it. Without a money action an ACCEPTED trade resumes. RESTORE_SCORE reverses the no-show or late-cancel penalty; HIDE_REVIEW hides the review; APPLY_PENALTY gives the other party a WARNING (R29). Reputation is unfrozen in every case.
+Effects of the actions: REFUND (held Safe Payment only) on an ACCEPTED trade cancels it (Payment refunds a held payment); after completion it asks Payment for a `DISPUTE_UPHELD` refund. RELEASE on an ACCEPTED trade completes it. SELLER_REFUND and CANCEL_TRADE on an ACCEPTED trade cancel it (FW8). Without a money action an ACCEPTED trade resumes. RESTORE_SCORE reverses the no-show or late-cancel penalty; HIDE_REVIEW hides the review; APPLY_PENALTY gives the other party a WARNING (R29). Reputation is unfrozen in every case.
+
+### FW8. Money Nearby never held: seller refund and cancel (SRS 1.2 FR-MD-07 b-c, UC-AD-06 A5-A7, W07; MODERATOR)
+
+Which action fits (W07 should offer only these):
+
+| Where the money is | Action | Result |
+|---|---|---|
+| Safe Payment `SUCCEEDED_HELD` | `REFUND` (Finance approves) | Nearby refunds through the gateway |
+| VietQR `CONFIRMED_BY_SELLER`, or cash on a COMPLETED trade | `SELLER_REFUND` | Seller refund of `payments.amount` (VietQR) or the trade price (cash) |
+| VietQR not confirmed, or cash before COMPLETED | `SELLER_REFUND` with `buyerPaymentVerified: true` after checking the buyer's proof | as above; without the flag `400 VALIDATION_FAILED` |
+| ACCEPTED trade, nothing held or confirmed | `CANCEL_TRADE` | Trade CANCELLED, nothing to refund |
+| Any Safe Payment money for SELLER_REFUND; a COMPLETED trade or paid money for CANCEL_TRADE; a free item | — | `409 DISPUTE_ACTION_NOT_APPLICABLE` with `reason` |
+
+SELLER_REFUND needs UPHELD, applies at once (no Finance step: the money never passed through Nearby) and cancels an ACCEPTED trade.
+
+| Step | Screen / action | API | Success | Errors and UI |
+|---|---|---|---|---|
+| 1 | Decide | `POST /admin/disputes/{id}/resolution` `{..., actions: ["SELLER_REFUND"], buyerPaymentVerified?}` | RESOLVED_UPHELD, `sellerRefundStatus` REQUESTED (buyer has a payout account; due in `seller_refund.pay_days`) or WAITING_ACCOUNT (up to `seller_refund.account_wait_days`, then CLOSED NO_ACCOUNT) | see FW7 step 5 |
+| 2 | Filter "Cần xử lý hoàn tiền" | `GET /admin/disputes?sellerRefundAttention=true` | Disputes whose refund is ESCALATED (OVERDUE or NOT_RECEIVED) | — |
+| 3 | "Gia hạn" (once) | `POST .../seller-refund/extend` `{version, reason}` | REQUESTED with a new `dueAt` | `409 SELLER_REFUND_STATE_CONFLICT` (not ESCALATED or already extended), `409 VERSION_CONFLICT`, `400 REASON_REQUIRED` |
+| 4 | "Xác nhận đã hoàn" | `POST .../seller-refund/complete` `{version, reason}` | COMPLETED (ADMIN_CONFIRMED); the VietQR payment gets `sellerRefundedAt` | same |
+| 5 | "Đóng, không thu hồi được" | `POST .../seller-refund/close` `{version, reason}` | CLOSED (UNCOLLECTABLE); sanction the seller separately on W06 if needed | same |
+
+Job every 5 minutes (ShedLock `moderation.SellerRefundJobs.advance`): closes WAITING_ACCOUNT after the account wait, escalates REQUESTED past `dueAt` (OVERDUE), counts a SENT refund the buyer did not answer within `seller_refund.auto_confirm_hours` as received (AUTO_CONFIRMED), and reminds the seller `seller_refund.seller_reminder_hours` before the deadline and the buyer `seller_refund.buyer_reminder_hours` after SENT, once each. A seller may still report a late refund while ESCALATED. Return of the goods is not tracked.
+
+```mermaid
+stateDiagram-v2
+  [*] --> WAITING_ACCOUNT: no buyer payout account
+  [*] --> REQUESTED: buyer has an account
+  WAITING_ACCOUNT --> REQUESTED: PayoutAccountSaved
+  WAITING_ACCOUNT --> SENT: seller hands over cash
+  WAITING_ACCOUNT --> CLOSED: account_wait_days (NO_ACCOUNT)
+  REQUESTED --> SENT: seller "Tôi đã hoàn tiền"
+  REQUESTED --> ESCALATED: past dueAt (OVERDUE)
+  SENT --> COMPLETED: buyer confirms / auto_confirm_hours
+  SENT --> ESCALATED: buyer "Chưa nhận được"
+  ESCALATED --> SENT: late refund
+  ESCALATED --> REQUESTED: admin extend (once)
+  ESCALATED --> COMPLETED: admin complete
+  ESCALATED --> CLOSED: admin close (UNCOLLECTABLE)
+```
 
 ## Response shapes
 
@@ -223,22 +276,25 @@ Effects of the actions: REFUND on an ACCEPTED trade cancels it (Payment refunds 
 | `SanctionView` | `id, userId, type, durationDays, reason, reportId, issuedBy, status, startsAt, endsAt, liftedAt, liftReason, appealDeadline, appealStatus` |
 | `AdminSanctionView` (W06 row) | `id, userId, userName, type, durationDays, reason, reportId, issuedBy, issuedByName, status, startsAt, endsAt, liftedAt, liftReason, appealDeadline, appealStatus` |
 | `AppealView` / `AppealDetail` | `id, sanctionId, userId, userName, statement, status, reviewedBy, decisionNote, createdAt, decidedAt, version` / `{appeal, sanction}` |
-| `PartyDisputeView` | `id, type, transactionId, reviewId, appointmentId, raisedBy, againstUserId, reasonCode, description, status, resolutionActions[], resolutionNote, createdAt, resolvedAt, withdrawnAt, myEvidence[]` |
-| `AdminDisputeView` | the above plus `raisedByName, againstUserName, paymentId, assignedTo, proposal{outcome, actions, note, proposedBy, proposedAt}, resolvedBy, approvedBy, reputationReversed, version, transaction, payment, evidence[]` |
+| `PartyDisputeView` | `id, type, transactionId, reviewId, appointmentId, raisedBy, againstUserId, reasonCode, description, status, resolutionActions[], resolutionNote, createdAt, resolvedAt, withdrawnAt, myEvidence[], sellerRefund?` |
+| `AdminDisputeView` | the above plus `raisedByName, againstUserName, paymentId, assignedTo, proposal{outcome, actions, note, proposedBy, proposedAt}, resolvedBy, approvedBy, reputationReversed, version, transaction, payment, evidence[], sellerRefundStatus?, sellerRefund?` (list rows carry only `sellerRefundStatus`) |
+| `SellerRefund` | `id, disputeId, status (WAITING_ACCOUNT, REQUESTED, SENT, ESCALATED, COMPLETED, CLOSED), amount, sellerId, buyerId, dueAt, accountDeadlineAt, method, proofUrls[], buyerNote, escalationReason (OVERDUE, NOT_RECEIVED), completion (BUYER_CONFIRMED, AUTO_CONFIRMED, ADMIN_CONFIRMED), closeReason (NO_ACCOUNT, UNCOLLECTABLE), extensionUsed, transferMemo, sentAt, escalatedAt, completedAt, closedAt, createdAt, version` |
+| `TransferQr` | `qrPayload` (VietQR string to render), `bankName, maskedAccountNumber, accountHolderName, amount, transferMemo` (`HT-` + 8 characters) |
 | `UploadTicket` / `EvidenceImageView` | `imageId, uploadUrl, uploadMethod (PUT), contentType, expiresAt, maxSizeBytes` / `imageId, status, rejectReason, url` |
 
 ## Audit actions written by this module
 
-`REPORT_CLAIMED`, `REPORT_REASSIGNED`, `REPORT_UPHELD`, `REPORT_DISMISSED`, `USER_WARNED`, `USER_SUSPENDED`, `USER_BANNED`, `SANCTION_LIFTED`, `APPEAL_CLAIMED`, `APPEAL_DECIDED`, `DISPUTE_CLAIMED`, `DISPUTE_EVIDENCE_ADDED`, `DISPUTE_PROPOSED`, `DISPUTE_RESOLVED`, `DISPUTE_PROPOSAL_APPROVED`, `DISPUTE_PROPOSAL_REJECTED`, `USER_360_VIEWED`, `DISPUTE_TRANSCRIPT_VIEWED`. Search them on W15 (`GET /admin/audit-log?action=`).
+`REPORT_CLAIMED`, `REPORT_REASSIGNED`, `REPORT_UPHELD`, `REPORT_DISMISSED`, `USER_WARNED`, `USER_SUSPENDED`, `USER_BANNED`, `SANCTION_LIFTED`, `APPEAL_CLAIMED`, `APPEAL_DECIDED`, `DISPUTE_CLAIMED`, `DISPUTE_EVIDENCE_ADDED`, `DISPUTE_PROPOSED`, `DISPUTE_RESOLVED`, `DISPUTE_PROPOSAL_APPROVED`, `DISPUTE_PROPOSAL_REJECTED`, `SELLER_REFUND_EXTENDED`, `SELLER_REFUND_COMPLETED`, `SELLER_REFUND_CLOSED` (target type `SELLER_REFUND`), `USER_360_VIEWED`, `DISPUTE_TRANSCRIPT_VIEWED`. Search them on W15 (`GET /admin/audit-log?action=`).
 
 ## Module API for other modules
 
 | Kind | Name | Used by |
 |---|---|---|
-| Events | `ReportCreated`, `ReportUpheld`, `ReportDismissed`, `SanctionIssued`, `AppealDecided`, `DisputeOpened`, `DisputeResolved`, `DisputeWithdrawn` | chat notifications (NT-W4), reputation |
+| Events | `ReportCreated`, `ReportUpheld`, `ReportDismissed`, `SanctionIssued`, `AppealDecided`, `DisputeOpened`, `DisputeResolved`, `DisputeWithdrawn`, `SellerRefundChanged` (with a `stage`) | chat notifications (NT-W4), reputation |
+| Listens | `payment.PayoutAccountSaved` | WAITING_ACCOUNT → REQUESTED |
 | SPI implemented by chat | `moderation.ReportedMessages`, `moderation.TradeTranscripts` | report snapshots, W07 transcript |
-| Implements | `identity.SanctionDetails` (sign-in refusal), `identity.StatisticsSource` (REPORTS on W02) | identity |
-| Uses | `identity.AccountSanctions`, `listing.ListingModeration`, `reputation.ReviewModeration`, `reputation.ModerationPenalties`, `transaction.TransactionHold`, `payment.RefundRequests`, `areaverification.VerificationHistory` | — |
+| Implements | `identity.SanctionDetails` (sign-in refusal), `identity.StatisticsSource` (REPORTS on W02), `identity.AccountDeletionBlocker` (`SELLER_REFUND_PENDING` for the seller of an open refund) | identity |
+| Uses | `identity.AccountSanctions`, `listing.ListingModeration`, `reputation.ReviewModeration`, `reputation.ModerationPenalties`, `transaction.TransactionHold`, `payment.RefundRequests`, `payment.RefundTransfers`, `areaverification.VerificationHistory` | — |
 
 ## Runtime parameters
 
@@ -250,8 +306,13 @@ Effects of the actions: REFUND on an ACCEPTED trade cancels it (Payment refunds 
 | `dispute.window_days` | 7 | After COMPLETED / CANCELLED, or a review's publication |
 | `image.max_bytes` | 5 242 880 | Evidence photo size |
 | `upload.orphan_ttl_hours` | 24 | Unattached evidence photos are deleted by the hourly job |
+| `seller_refund.pay_days` | 3 | Days the seller has, from when the buyer has a payout account |
+| `seller_refund.account_wait_days` | 7 | Wait for the buyer's payout account, then CLOSED (NO_ACCOUNT) |
+| `seller_refund.seller_reminder_hours` | 24 | Seller reminder before the deadline |
+| `seller_refund.buyer_reminder_hours` | 24 | Buyer reminder after SENT |
+| `seller_refund.auto_confirm_hours` | 72 | A SENT refund without an answer counts as received |
 
-Jobs: sanction expiry every 5 minutes; orphan evidence photos hourly at minute 17.
+Jobs: sanction expiry every 5 minutes; seller refunds every 5 minutes (FW8); orphan evidence photos hourly at minute 17.
 
 ## Waits for other modules
 

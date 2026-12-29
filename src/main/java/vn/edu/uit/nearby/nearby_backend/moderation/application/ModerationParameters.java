@@ -7,6 +7,7 @@ import org.springframework.stereotype.Component;
 import vn.edu.uit.nearby.nearby_backend.identity.AppParameters;
 import vn.edu.uit.nearby.nearby_backend.moderation.domain.report.ReportQuota;
 import vn.edu.uit.nearby.nearby_backend.moderation.domain.sanction.AppealRules;
+import vn.edu.uit.nearby.nearby_backend.moderation.domain.sellerrefund.SellerRefundPolicy;
 import vn.edu.uit.nearby.nearby_backend.shared.storage.ImageUploadPolicy;
 
 /**
@@ -28,6 +29,16 @@ public class ModerationParameters {
 
 	private static final String ORPHAN_TTL_HOURS = "upload.orphan_ttl_hours";
 
+	private static final String SELLER_REFUND_PAY_DAYS = "seller_refund.pay_days";
+
+	private static final String SELLER_REFUND_ACCOUNT_WAIT_DAYS = "seller_refund.account_wait_days";
+
+	private static final String SELLER_REFUND_SELLER_REMINDER_HOURS = "seller_refund.seller_reminder_hours";
+
+	private static final String SELLER_REFUND_BUYER_REMINDER_HOURS = "seller_refund.buyer_reminder_hours";
+
+	private static final String SELLER_REFUND_AUTO_CONFIRM_HOURS = "seller_refund.auto_confirm_hours";
+
 	private final AppParameters parameters;
 
 	ModerationParameters(AppParameters parameters) {
@@ -45,6 +56,17 @@ public class ModerationParameters {
 
 	public Duration disputeWindow() {
 		return Duration.ofDays(parameters.getInt(DISPUTE_WINDOW_DAYS));
+	}
+
+	/**
+	 * SRS 1.2 {@code tab:params}, the {@code seller_refund.*} keys (FR-MD-07).
+	 */
+	public SellerRefundPolicy sellerRefundPolicy() {
+		return new SellerRefundPolicy(Duration.ofDays(parameters.getInt(SELLER_REFUND_PAY_DAYS)),
+				Duration.ofDays(parameters.getInt(SELLER_REFUND_ACCOUNT_WAIT_DAYS)),
+				Duration.ofHours(parameters.getInt(SELLER_REFUND_SELLER_REMINDER_HOURS)),
+				Duration.ofHours(parameters.getInt(SELLER_REFUND_BUYER_REMINDER_HOURS)),
+				Duration.ofHours(parameters.getInt(SELLER_REFUND_AUTO_CONFIRM_HOURS)));
 	}
 
 	public ImageUploadPolicy imageUploadPolicy() {
