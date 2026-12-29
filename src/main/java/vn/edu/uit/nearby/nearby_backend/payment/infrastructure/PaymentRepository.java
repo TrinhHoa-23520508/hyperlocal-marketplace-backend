@@ -40,6 +40,9 @@ public interface PaymentRepository extends JpaRepository<Payment, UUID> {
 	Optional<UUID> findIdByTransactionInStatus(@Param("transactionId") UUID transactionId,
 			@Param("statuses") Collection<PaymentStatus> statuses);
 
+	Optional<Payment> findFirstByTransactionIdAndStatusInOrderByCreatedAtDesc(UUID transactionId,
+			Collection<PaymentStatus> statuses);
+
 	Optional<Payment> findFirstByTransactionIdOrderByCreatedAtDesc(UUID transactionId);
 
 	List<Payment> findByTransactionIdOrderByCreatedAtDesc(UUID transactionId);

@@ -39,7 +39,7 @@ Same as [`identity-api.md`](identity-api.md): JSON, `Authorization: Bearer`, RFC
 | `ACCESS_DENIED` | 403 | The seller chooses or pays; the buyer confirms a transfer | Hide the button |
 | `PAYMENT_METHOD_UNAVAILABLE` | 409 | `reason`: `FREE_ITEM`, `SELLER_HAS_NO_PAYOUT_ACCOUNT`, `NO_PROVIDER_AVAILABLE`, `METHOD_NOT_CHOSEN` | Show the reason, offer CASH |
 | `SAFE_PAYMENT_LIMIT` | 422 | Price outside 10 000–50 000 000 VND (`minVnd`, `maxVnd`) | Offer CASH or VietQR |
-| `PAYMENT_ALREADY_INITIATED` | 409 | A payment is QR_ISSUED, PENDING or held (`paymentId`, `status`) | Open that payment |
+| `PAYMENT_ALREADY_INITIATED` | 409 | A payment is QR_ISSUED, PENDING or held, or the seller has confirmed the transfer (CONFIRMED_BY_SELLER) (`paymentId`, `status`) | Open that payment |
 | `GATEWAY_UNAVAILABLE` | 503 | The provider failed when creating the order | "Thử lại sau", offer CASH/VietQR |
 | `PAYMENT_NOT_FOUND` | 404 | Unknown payment or not a party | Back |
 | `PAYMENT_STATUS_CONFLICT` | 409 | The payment, refund or payout is not in the state the command needs (`status`) | Reload |
@@ -92,7 +92,7 @@ The transaction's `paymentStatus` (transaction API, A22) is a copy of the newest
 |---|---|---|---|---|
 | 1 | A22 after ACCEPTED (or `paymentStatus` FAILED/EXPIRED) | `GET /transactions/{id}/payment-options` | `options[]` with `enabled`, `disabledReason`, `fee`, `total`, `provider`; `chosenMethod`, `methodLocked`, `livePaymentId`, `transactionVersion` | 404: back |
 | 2 | A23 radio list; a disabled option shows its reason (`FREE_ITEM`: "Món tặng không cần thanh toán"; `SELLER_HAS_NO_PAYOUT_ACCOUNT`; `OUTSIDE_SAFE_PAYMENT_LIMITS`; `NO_PROVIDER_AVAILABLE`) | — | — | — |
-| 3 | Buyer picks | `PUT /transactions/{id}/payment-method` `{method, version: transactionVersion}` | New `PaymentOptions` | 409 `VERSION_CONFLICT`: reload step 1; 409 `PAYMENT_ALREADY_INITIATED`: open `livePaymentId`; 422 `SAFE_PAYMENT_LIMIT` |
+| 3 | Buyer picks | `PUT /transactions/{id}/payment-method` `{method, version: transactionVersion}` | New `PaymentOptions` | 409 `VERSION_CONFLICT`: reload step 1; 409 `PAYMENT_ALREADY_INITIATED`: open the `paymentId` of the error; 422 `SAFE_PAYMENT_LIMIT` |
 
 Keep `transactionVersion`: the transaction's `version` changes whenever the payment status copy changes, so reload A22 before other transaction commands. A transaction nobody chose completes as CASH.
 
@@ -114,6 +114,8 @@ Tell the seller that payouts wait until `payoutLockedUntil` (24 h after every sa
 | 2 | Buyer | `POST /transactions/{id}/payments/vietqr` (Idempotency-Key) | 201 `{paymentId, qrPayload, memo, amount, bankName, bankBin, maskedAccountNumber, accountHolderName}` | 409 `PAYMENT_METHOD_UNAVAILABLE` (`METHOD_NOT_CHOSEN`, `SELLER_HAS_NO_PAYOUT_ACCOUNT`), `PAYMENT_ALREADY_INITIATED` (open it) |
 | 3 | Buyer | Render `qrPayload` as a QR code; the buyer scans it in a banking app (amount and memo are filled) | — | — |
 | 4 | Seller | Chat shows nothing until the seller acts; on A22 the seller taps "Đã nhận tiền": `POST /payments/{paymentId}/confirm-received` | 200 `PaymentDetail` CONFIRMED_BY_SELLER; chat message "Người bán xác nhận đã nhận tiền…" | 403 buyer; 409 `PAYMENT_STATUS_CONFLICT` (voided) |
+
+Once the seller has confirmed, the transaction is paid: `methodLocked` is true, `livePaymentId` is null, and changing the method or starting another payment is 409 `PAYMENT_ALREADY_INITIATED`.
 
 If the seller never confirms, the transaction still completes (FR-TX-08); the buyer may open a PAYMENT dispute (Moderation).
 

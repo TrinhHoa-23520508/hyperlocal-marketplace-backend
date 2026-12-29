@@ -66,7 +66,7 @@ public class SafePaymentService {
 	@Transactional
 	public Payment start(UUID buyerId, UUID transactionId, String buyerIp) {
 		TransactionSnapshot transaction = trades.forPayingBuyer(transactionId, buyerId);
-		methods.livePayment(transactionId).ifPresent(payment -> {
+		methods.blockingPayment(transactionId).ifPresent(payment -> {
 			throw PaymentMethodService.alreadyInitiated(payment);
 		});
 		SafePaymentPricing pricing = parameters.safePricing();
