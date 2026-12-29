@@ -46,7 +46,7 @@ docker compose --profile tls up -d certbot   # auto-renewal loop
 
 Nginx is the only container with public ports (80/443); everything else is on the internal Docker network.
 
-- **TLS termination**: HTTPS certificates from Let's Encrypt live in Nginx. The app speaks plain HTTP inside the network and learns the real scheme and client IP from `X-Forwarded-Proto` / `X-Forwarded-For` (`server.forward-headers-strategy: framework`), which keeps the per-IP login and registration limits correct.
+- **TLS termination**: HTTPS certificates from Let's Encrypt live in Nginx. The app speaks plain HTTP inside the network and learns the real scheme and client IP from `X-Forwarded-Proto` / `X-Forwarded-For` (`server.forward-headers-strategy: framework`), which keeps the per-IP login, registration and SMS code limits, the staff network allowlist and the VNPAY callback allowlist correct. Nginx overwrites `X-Forwarded-For` with the address of its own client and drops `Forwarded`, so a caller cannot choose its IP. If a CDN or load balancer is ever put in front, set `set_real_ip_from` and `real_ip_header` for its addresses; otherwise every user shares its IP.
 - **Reverse proxy and routing**: `API_DOMAIN` goes to the app (REST and the `/ws` WebSocket upgrade) and `/grafana/` to Grafana; `STORAGE_DOMAIN` goes to MinIO with the `Host` header untouched, because it is part of the presigned URL signature.
 - **Protection**: request body limits (1 MB for the API; images go straight to MinIO), `/actuator/*` except health is hidden so metrics are only scraped internally, `server_tokens off`, gzip for JSON.
 

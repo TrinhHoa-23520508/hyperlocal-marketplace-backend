@@ -20,6 +20,8 @@ COPY --from=build /workspace/extracted/snapshot-dependencies/ ./
 COPY --from=build /workspace/extracted/application/ ./
 USER app
 EXPOSE 8080
+# Refuse to start with the sample JWT_SECRET / OTP_HASH_SECRET of the repository
+ENV SAMPLE_SECRETS_ALLOWED=false
 ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError"
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
     CMD curl -fs http://localhost:8080/actuator/health/liveness || exit 1

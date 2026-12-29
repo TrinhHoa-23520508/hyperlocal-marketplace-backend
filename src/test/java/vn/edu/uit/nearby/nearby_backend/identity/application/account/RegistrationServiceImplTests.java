@@ -90,14 +90,15 @@ class RegistrationServiceImplTests {
 
 	@Test
 	void registrationCodeIsSentToTheNormalisedNumber() {
-		service().sendRegistrationCode("091 234 5678");
+		service().sendRegistrationCode("091 234 5678", "203.0.113.7");
 
-		verify(otp).send(REGISTER);
+		verify(otp).send(REGISTER, "203.0.113.7");
 	}
 
 	@Test
 	void malformedNumberGetsNoCode() {
-		assertThatThrownBy(() -> service().sendRegistrationCode("12345")).isInstanceOf(InvalidRequestException.class)
+		assertThatThrownBy(() -> service().sendRegistrationCode("12345", "203.0.113.7"))
+			.isInstanceOf(InvalidRequestException.class)
 			.extracting(RegistrationServiceImplTests::codeOf)
 			.isEqualTo("INVALID_PHONE");
 		verifyNoInteractions(otp);

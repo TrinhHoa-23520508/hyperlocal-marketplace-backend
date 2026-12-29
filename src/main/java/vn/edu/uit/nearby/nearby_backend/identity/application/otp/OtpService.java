@@ -1,6 +1,7 @@
 package vn.edu.uit.nearby.nearby_backend.identity.application.otp;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.util.Map;
 import java.util.UUID;
 
@@ -33,6 +34,8 @@ public class OtpService {
 
 	private static final String REMAINING_ATTEMPTS = "remainingAttempts";
 
+	private static final Duration IP_WINDOW = Duration.ofHours(1);
+
 	private final OtpChallengeStore challenges;
 
 	private final SmsSender smsSender;
@@ -60,13 +63,15 @@ public class OtpService {
 
 	/**
 	 * @throws RateLimitExceededException {@code OTP_RATE_LIMITED} inside the resend
-	 * interval or over the daily quota
+	 * interval, over the daily quota of the number or over the hourly limit of the client
+	 * IP
 	 * @throws ServiceUnavailableException {@code SMS_UNAVAILABLE} when the gateway fails;
-	 * the quota is not charged
+	 * the quota of the number is not charged
 	 */
-	public OtpChallengeIssued send(OtpTarget target) {
+	public OtpChallengeIssued send(OtpTarget target, String clientIp) {
 		OtpPolicy policy = parameters.otpPolicy();
 		requireWithinLimits(target, policy);
+		acquireForIp(clientIp);
 		UUID challengeId = UUID.randomUUID();
 		String code = codeGenerator.numericCode(OtpPolicy.CODE_DIGITS);
 		deliver(target, code);
@@ -76,13 +81,14 @@ public class OtpService {
 	}
 
 	/**
-	 * Answers exactly like {@link #send(OtpTarget)}, limits included, without sending
-	 * anything: used when the number has no account, so the response does not reveal it
-	 * (FR-ID-07).
+	 * Answers exactly like {@link #send(OtpTarget, String)}, limits included, without
+	 * sending anything: used when the number has no account, so the response does not
+	 * reveal it (FR-ID-07).
 	 */
-	public OtpChallengeIssued sendNothing(OtpTarget target) {
+	public OtpChallengeIssued sendNothing(OtpTarget target, String clientIp) {
 		OtpPolicy policy = parameters.otpPolicy();
 		requireWithinLimits(target, policy);
+		acquireForIp(clientIp);
 		chargeQuota(target, policy);
 		return new OtpChallengeIssued(UUID.randomUUID(), policy.ttl(), policy.resendInterval());
 	}
@@ -112,6 +118,18 @@ public class OtpService {
 		if (rateLimiter.isExhausted(key, limit)) {
 			throw new RateLimitExceededException(ErrorCodes.OTP_RATE_LIMITED,
 					"Too many codes requested for this number, please wait.", rateLimiter.remainingWindow(key));
+		}
+	}
+
+	/**
+	 * One client must not have codes sent to many numbers: each SMS costs money. Counted
+	 * before sending, so parallel requests cannot pass the limit together.
+	 */
+	private void acquireForIp(String clientIp) {
+		String key = RedisKeyPrefixes.OTP_BY_IP + clientIp;
+		if (!rateLimiter.tryAcquire(key, parameters.otpMaxPerHourPerIp(), IP_WINDOW)) {
+			throw new RateLimitExceededException(ErrorCodes.OTP_RATE_LIMITED,
+					"Too many codes requested from this address, please wait.", rateLimiter.remainingWindow(key));
 		}
 	}
 

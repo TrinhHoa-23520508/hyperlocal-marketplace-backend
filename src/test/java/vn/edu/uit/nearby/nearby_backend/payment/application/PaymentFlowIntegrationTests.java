@@ -198,6 +198,28 @@ class PaymentFlowIntegrationTests extends PaymentTestSupport {
 			assertCode(() -> vietQr.confirmReceived(seller, qr), "PAYMENT_STATUS_CONFLICT");
 		}
 
+		@Test
+		@DisplayName("after the seller confirms, the buyer cannot pay again: no new QR, method or Safe Payment")
+		void paidOnce() {
+			payoutAccount(seller, Duration.ZERO);
+			UUID transaction = acceptedTransaction(buyer, seller, PRICE);
+			chooseMethod(transaction, "BANK_TRANSFER_QR");
+			UUID qr = vietQr.issue(buyer, transaction).payment().getId();
+			vietQr.confirmReceived(seller, qr);
+
+			assertCode(() -> vietQr.issue(buyer, transaction), "PAYMENT_ALREADY_INITIATED");
+			for (PaymentMethod method : PaymentMethod.values()) {
+				assertCode(() -> methods.choose(buyer, transaction, method, transactionVersion(transaction)),
+						"PAYMENT_ALREADY_INITIATED");
+			}
+			chooseMethod(transaction, "SAFE_PAYMENT");
+			assertCode(() -> safePayments.start(buyer, transaction, "127.0.0.1"), "PAYMENT_ALREADY_INITIATED");
+			PaymentOptions options = methods.options(buyer, transaction);
+			assertThat(options.methodLocked()).isTrue();
+			assertThat(options.livePaymentId()).isNull();
+			assertThat(paymentStatus(qr)).isEqualTo("CONFIRMED_BY_SELLER");
+		}
+
 	}
 
 	@Nested

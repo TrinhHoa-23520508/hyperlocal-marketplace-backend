@@ -225,6 +225,24 @@ class AuthApiIntegrationTests {
 	}
 
 	@Test
+	void tooManyCodesFromOneIpAreRateLimitedAcrossNumbersAndPurposes() throws Exception {
+		String sameIp = AccountTestClient.uniqueClientIp();
+		for (int i = 0; i < 10; i++) {
+			mvc.perform(codeRequest(SEND_CODE, "phone", sameIp)).andExpect(status().isAccepted());
+			mvc.perform(codeRequest(FORGOT, "identifier", sameIp)).andExpect(status().isAccepted());
+		}
+
+		for (RequestBuilder refused : List.of(codeRequest(SEND_CODE, "phone", sameIp),
+				codeRequest(FORGOT, "identifier", sameIp))) {
+			mvc.perform(refused)
+				.andExpect(status().isTooManyRequests())
+				.andExpect(jsonPath("$.code").value("OTP_RATE_LIMITED"))
+				.andExpect(header().exists(HttpHeaders.RETRY_AFTER));
+		}
+		client.postJson(SEND_CODE, phoneJson(phone)).andExpect(status().isAccepted());
+	}
+
+	@Test
 	void wrongPasswordAndUnknownNumberGetIdenticalAnswers() throws Exception {
 		client.userWithPhone(phone);
 
@@ -451,6 +469,14 @@ class AuthApiIntegrationTests {
 				request.setRemoteAddr(clientIp);
 				return request;
 			});
+	}
+
+	private static RequestBuilder codeRequest(String path, String field, String clientIp) {
+		return post(path).contentType(MediaType.APPLICATION_JSON).content("""
+				{"%s":"%s"}""".formatted(field, AccountTestClient.uniquePhone())).with(request -> {
+			request.setRemoteAddr(clientIp);
+			return request;
+		});
 	}
 
 	private static String localFormOf(String phoneE164) {

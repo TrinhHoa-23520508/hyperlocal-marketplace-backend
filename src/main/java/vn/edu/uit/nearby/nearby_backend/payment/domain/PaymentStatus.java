@@ -22,6 +22,13 @@ public enum PaymentStatus {
 
 	private static final Set<PaymentStatus> LIVE = EnumSet.of(QR_ISSUED, PENDING, SUCCEEDED_HELD);
 
+	/**
+	 * Statuses that rule out another payment for the same transaction: the live ones, and
+	 * a transfer the seller has confirmed, because the buyer has already paid.
+	 */
+	private static final Set<PaymentStatus> BLOCKING = EnumSet.of(QR_ISSUED, PENDING, SUCCEEDED_HELD,
+			CONFIRMED_BY_SELLER);
+
 	public boolean canMoveTo(PaymentStatus target) {
 		return NEXT.getOrDefault(this, Set.of()).contains(target);
 	}
@@ -40,6 +47,10 @@ public enum PaymentStatus {
 
 	public static Set<PaymentStatus> liveStatuses() {
 		return EnumSet.copyOf(LIVE);
+	}
+
+	public static Set<PaymentStatus> blockingStatuses() {
+		return EnumSet.copyOf(BLOCKING);
 	}
 
 }

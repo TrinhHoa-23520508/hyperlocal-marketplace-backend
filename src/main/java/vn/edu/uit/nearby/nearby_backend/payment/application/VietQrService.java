@@ -67,7 +67,7 @@ public class VietQrService {
 	@Transactional
 	public IssuedQr issue(UUID buyerId, UUID transactionId) {
 		TransactionSnapshot transaction = trades.forPayingBuyer(transactionId, buyerId);
-		methods.livePayment(transactionId).ifPresent(payment -> {
+		methods.blockingPayment(transactionId).ifPresent(payment -> {
 			throw PaymentMethodService.alreadyInitiated(payment);
 		});
 		PaymentMethodService.requireAvailable(methods.optionsOf(transaction), PaymentMethod.BANK_TRANSFER_QR);

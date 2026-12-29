@@ -64,6 +64,14 @@ class PaymentStatusTests {
 	}
 
 	@Test
+	@DisplayName("a confirmed transfer blocks another payment like a live one, although it is not live")
+	void blockingStatuses() {
+		assertThat(PaymentStatus.blockingStatuses()).containsExactlyInAnyOrder(QR_ISSUED, PENDING, SUCCEEDED_HELD,
+				CONFIRMED_BY_SELLER);
+		assertThat(CONFIRMED_BY_SELLER.isLive()).isFalse();
+	}
+
+	@Test
 	@DisplayName("money is held while SUCCEEDED_HELD, REFUND_PENDING or REFUND_FAILED (FR-ID-16)")
 	void holdsMoney() {
 		assertThat(EnumSet.allOf(PaymentStatus.class).stream().filter(PaymentStatus::holdsMoney))

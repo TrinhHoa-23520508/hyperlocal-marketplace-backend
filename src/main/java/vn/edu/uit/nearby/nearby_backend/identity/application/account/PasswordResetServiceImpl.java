@@ -66,9 +66,9 @@ public class PasswordResetServiceImpl implements PasswordResetService {
 
 	@Override
 	@Transactional(readOnly = true)
-	public Optional<OtpChallengeIssued> requestReset(String identifier) {
+	public Optional<OtpChallengeIssued> requestReset(String identifier, String clientIp) {
 		return switch (AccountIdentifier.parse(identifier)) {
-			case PhoneNumber phone -> Optional.of(sendResetCode(phone));
+			case PhoneNumber phone -> Optional.of(sendResetCode(phone, clientIp));
 			case EmailAddress email -> {
 				sendResetLink(email);
 				yield Optional.empty();
@@ -103,9 +103,9 @@ public class PasswordResetServiceImpl implements PasswordResetService {
 		sessions.endAll(user.getId(), RevokeReason.PASSWORD_CHANGED);
 	}
 
-	private OtpChallengeIssued sendResetCode(PhoneNumber phone) {
+	private OtpChallengeIssued sendResetCode(PhoneNumber phone, String clientIp) {
 		OtpTarget target = new OtpTarget(phone, OtpPurpose.RESET_PASSWORD);
-		return users.existsByPhoneE164(phone.value()) ? otp.send(target) : otp.sendNothing(target);
+		return users.existsByPhoneE164(phone.value()) ? otp.send(target, clientIp) : otp.sendNothing(target, clientIp);
 	}
 
 	private void sendResetLink(EmailAddress email) {

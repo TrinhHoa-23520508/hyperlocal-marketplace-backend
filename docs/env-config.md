@@ -63,9 +63,10 @@ Rules:
 
 | Variable | Default | Prod | Meaning |
 |---|---|---|---|
-| `JWT_SECRET` | dev value | **req** | HS256 key, ≥ 32 bytes, start fails otherwise. Rotating it signs everyone out |
+| `JWT_SECRET` | dev value | **req** | HS256 key, ≥ 32 bytes, start fails otherwise. The Docker image also refuses the sample values of this repository. Rotating it signs everyone out |
 | `JWT_ISSUER`, `JWT_ACCESS_TTL`, `JWT_REFRESH_TTL` | `nearby-backend`, `15m`, `30d` | opt | Token claims and lifetimes (SRS values) |
-| `OTP_HASH_SECRET` | dev value | **req** | HMAC key for stored OTP hashes, ≥ 32 bytes |
+| `OTP_HASH_SECRET` | dev value | **req** | HMAC key for stored OTP hashes, ≥ 32 bytes. The Docker image refuses the sample values |
+| `SAMPLE_SECRETS_ALLOWED` | `true` | `false`, set by the image | Lets the sample `JWT_SECRET` and `OTP_HASH_SECRET` start; for local development only |
 | `SMS_OTP_TEMPLATE` | `{code}` text | **req** (eSMS) | Must contain `{code}` and match the template registered with eSMS |
 | `EMAIL_VERIFICATION_URL`, `PASSWORD_RESET_URL` | `nearby://verify-email`, `nearby://reset-password` | set | Links in e-mails |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_DISPLAY_NAME` | empty, empty, `Nearby Admin` | first start | Bootstrap SUPER_ADMIN, created once when no account has the email (worker container only in production). Remove the password from `deploy/.env` after the first sign-in |
@@ -160,6 +161,7 @@ A `.env` copied before 2026-12-02 lacks the Admin Console and Payment blocks: co
 | Symptom | Cause | Fix |
 |---|---|---|
 | Start fails: `app.security.jwt.secret must be at least 32 bytes` | `JWT_SECRET` empty or short | Section 4 |
+| Start fails: `JWT_SECRET is still the sample value from the repository` (or `OTP_HASH_SECRET`) | `deploy/.env` keeps the value of `.env.example` | Section 4 |
 | Start fails: `PAYMENT_AES_KEY must be base64 of 32 bytes` | Wrong length or not base64 | `openssl rand -base64 32` |
 | Start fails mentioning the default payment provider | `PAYMENT_DEFAULT_PROVIDER` not in `PAYMENT_ENABLED_PROVIDERS` | Make them agree |
 | Start fails: `Unknown runtime role` | Typo in `APP_RUNTIME_ROLES` | `api`, `realtime`, `worker` |
@@ -167,5 +169,5 @@ A `.env` copied before 2026-12-02 lacks the Admin Console and Payment blocks: co
 | Every staff code rejected after a deploy | `ADMIN_TOTP_AES_KEY` changed | Restore the old key ([setup §11](setup-local.md)) |
 | Images upload but the phone cannot load them (`SignatureDoesNotMatch`) | `MINIO_PUBLIC_ENDPOINT` differs from the host the client uses | Use the exact public host |
 | Browser: CORS error from the console | Origin missing from `CORS_ALLOWED_ORIGINS` | Add it (scheme + host + port, no trailing slash) |
-| Admin calls `403 ACCESS_DENIED` for everyone | Caller IP outside `ADMIN_ALLOWED_CIDRS` | Fix the list; behind Nginx the real IP comes from `X-Forwarded-For` |
+| Admin calls `403 ACCESS_DENIED` for everyone | Caller IP outside `ADMIN_ALLOWED_CIDRS` | Fix the list; behind Nginx the real IP comes from `X-Forwarded-For`, which Nginx overwrites with the address of its own client |
 | A `.env` line seems ignored | A real environment variable with the same name wins | `env | grep NAME`; unset it |

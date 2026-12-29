@@ -15,7 +15,7 @@ public interface PasswordResetService {
 	 * address a link is sent only when an account verified it.
 	 * @return the SMS challenge for a phone number; empty for an email address
 	 */
-	Optional<OtpChallengeIssued> requestReset(String identifier);
+	Optional<OtpChallengeIssued> requestReset(String identifier, String clientIp);
 
 	/**
 	 * Exchanges a correct SMS code for a single-use reset token.

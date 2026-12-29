@@ -26,6 +26,8 @@ public final class RedisKeyPrefixes {
 
 	public static final String OTP_DAILY_QUOTA = "otp-daily:";
 
+	public static final String OTP_BY_IP = "otp-ip:";
+
 	public static final String AREA_DAILY_ATTEMPTS = "area-attempts:";
 
 	public static final String LISTING_VIEWS = "listing-views:";

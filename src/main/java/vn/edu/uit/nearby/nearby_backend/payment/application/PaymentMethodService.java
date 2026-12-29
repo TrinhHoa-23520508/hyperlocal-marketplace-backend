@@ -80,13 +80,13 @@ public class PaymentMethodService {
 	@Transactional
 	public PaymentOptions choose(UUID buyerId, UUID transactionId, PaymentMethod method, long expectedVersion) {
 		TransactionSnapshot transaction = trades.forPayingBuyer(transactionId, buyerId);
-		Optional<Payment> live = livePayment(transactionId);
-		live.filter(payment -> payment.getStatus() != PaymentStatus.QR_ISSUED).ifPresent(payment -> {
+		Optional<Payment> existing = blockingPayment(transactionId);
+		existing.filter(payment -> payment.getStatus() != PaymentStatus.QR_ISSUED).ifPresent(payment -> {
 			throw alreadyInitiated(payment);
 		});
 		requireAvailable(optionsOf(transaction), method);
 		transactionPaymentStatus.recordMethod(transactionId, buyerId, method.name(), expectedVersion);
-		live.filter(payment -> method != PaymentMethod.BANK_TRANSFER_QR).ifPresent(qr -> {
+		existing.filter(payment -> method != PaymentMethod.BANK_TRANSFER_QR).ifPresent(qr -> {
 			payments.findLockedById(qr.getId()).ifPresent(locked -> {
 				locked.voidQr(book.now());
 				book.changed(locked);
@@ -97,8 +97,9 @@ public class PaymentMethodService {
 
 	PaymentOptions optionsOf(TransactionSnapshot transaction) {
 		long price = transaction.price();
-		Optional<Payment> live = livePayment(transaction.id());
-		boolean locked = live.map(payment -> payment.getStatus() != PaymentStatus.QR_ISSUED).orElse(false);
+		Optional<Payment> existing = blockingPayment(transaction.id());
+		Optional<Payment> live = existing.filter(payment -> payment.getStatus().isLive());
+		boolean locked = existing.map(payment -> payment.getStatus() != PaymentStatus.QR_ISSUED).orElse(false);
 		if (price == 0) {
 			return new PaymentOptions(transaction.id(), transaction.version(), PaymentMethod.CASH, price, locked,
 					live.map(Payment::getId).orElse(null), transaction.paymentStatus(),
@@ -121,14 +122,17 @@ public class PaymentMethodService {
 								price + fee, provider.map(PaymentGateway::provider).orElse(null))));
 	}
 
-	Optional<Payment> livePayment(UUID transactionId) {
-		return payments.findIdByTransactionInStatus(transactionId, PaymentStatus.liveStatuses())
-			.flatMap(payments::findById);
+	/**
+	 * The payment that rules out a new one: a live payment, or a transfer the seller has
+	 * already confirmed.
+	 */
+	Optional<Payment> blockingPayment(UUID transactionId) {
+		return payments.findFirstByTransactionIdAndStatusInOrderByCreatedAtDesc(transactionId,
+				PaymentStatus.blockingStatuses());
 	}
 
 	static ConflictException alreadyInitiated(Payment payment) {
-		return new ConflictException(ErrorCodes.PAYMENT_ALREADY_INITIATED,
-				"A payment is already in progress for this transaction.",
+		return new ConflictException(ErrorCodes.PAYMENT_ALREADY_INITIATED, "This transaction already has a payment.",
 				Map.of("paymentId", payment.getId().toString(), "status", payment.getStatus().name()));
 	}
 
@@ -157,7 +161,8 @@ public class PaymentMethodService {
 	 * What A22/A23 shows: the chosen method, the price, and each method with its fee and
 	 * total or the reason it is off.
 	 *
-	 * @param methodLocked a Safe Payment is PENDING or held: the method cannot change
+	 * @param methodLocked a Safe Payment is PENDING or held, or the seller confirmed the
+	 * transfer: the method cannot change
 	 * @param livePaymentId the QR_ISSUED, PENDING or SUCCEEDED_HELD payment, if any
 	 */
 	@Schema(name = "PaymentOptions")
