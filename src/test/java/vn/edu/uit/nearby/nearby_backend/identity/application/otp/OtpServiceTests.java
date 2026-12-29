@@ -2,10 +2,9 @@ package vn.edu.uit.nearby.nearby_backend.identity.application.otp;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -16,10 +15,13 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -50,6 +52,10 @@ class OtpServiceTests {
 
 	private static final String COOLDOWN_KEY = "otp-cooldown:REGISTER:+84912345678";
 
+	private static final String IP = "203.0.113.7";
+
+	private static final String IP_KEY = "otp-ip:" + IP;
+
 	private static final String DAILY_KEY = "otp-daily:+84912345678";
 
 	private final InMemoryChallenges challenges = new InMemoryChallenges();
@@ -60,6 +66,11 @@ class OtpServiceTests {
 	@Mock
 	RateLimiter rateLimiter;
 
+	@BeforeEach
+	void clientIpIsWithinItsLimit() {
+		lenient().when(rateLimiter.tryAcquire(IP_KEY, 20, Duration.ofHours(1))).thenReturn(true);
+	}
+
 	private OtpService service() {
 		return new OtpService(challenges, smsSender, digits -> CODE, rateLimiter, IdentityParametersFixture.seeded(),
 				IdentityParametersFixture.PROPERTIES, Clock.fixed(NOW, ZoneOffset.UTC));
@@ -67,7 +78,7 @@ class OtpServiceTests {
 
 	@Test
 	void sendTextsTheCodeAndStoresOnlyItsHash() {
-		OtpChallengeIssued issued = service().send(REGISTER);
+		OtpChallengeIssued issued = service().send(REGISTER, IP);
 
 		verify(smsSender).send("+84912345678", CODE + " la ma Nearby");
 		OtpChallenge stored = challenges.saved.get(issued.challengeId());
@@ -80,7 +91,7 @@ class OtpServiceTests {
 
 	@Test
 	void successfulSendStartsTheResendCooldownAndChargesTheDailyQuota() {
-		service().send(REGISTER);
+		service().send(REGISTER, IP);
 
 		verify(rateLimiter).tryAcquire(COOLDOWN_KEY, 1, Duration.ofSeconds(60));
 		verify(rateLimiter).tryAcquire(DAILY_KEY, 5, Duration.ofDays(1));
@@ -91,7 +102,7 @@ class OtpServiceTests {
 		when(rateLimiter.isExhausted(COOLDOWN_KEY, 1)).thenReturn(true);
 		when(rateLimiter.remainingWindow(COOLDOWN_KEY)).thenReturn(Duration.ofSeconds(42));
 
-		assertThatThrownBy(() -> service().send(REGISTER)).isInstanceOfSatisfying(RateLimitExceededException.class,
+		assertThatThrownBy(() -> service().send(REGISTER, IP)).isInstanceOfSatisfying(RateLimitExceededException.class,
 				ex -> {
 					assertThat(ex.getCode()).isEqualTo("OTP_RATE_LIMITED");
 					assertThat(ex.getRetryAfter()).contains(Duration.ofSeconds(42));
@@ -105,7 +116,7 @@ class OtpServiceTests {
 		when(rateLimiter.isExhausted(DAILY_KEY, 5)).thenReturn(true);
 		when(rateLimiter.remainingWindow(DAILY_KEY)).thenReturn(Duration.ofHours(3));
 
-		assertThatThrownBy(() -> service().send(REGISTER)).isInstanceOf(RateLimitExceededException.class)
+		assertThatThrownBy(() -> service().send(REGISTER, IP)).isInstanceOf(RateLimitExceededException.class)
 			.extracting(OtpServiceTests::codeOf)
 			.isEqualTo("OTP_RATE_LIMITED");
 		verifyNoInteractions(smsSender);
@@ -115,16 +126,17 @@ class OtpServiceTests {
 	void gatewayFailureIsReportedAsUnavailableWithoutChargingTheQuota() {
 		doThrow(new SmsDeliveryException("down")).when(smsSender).send(anyString(), anyString());
 
-		assertThatThrownBy(() -> service().send(REGISTER)).isInstanceOf(ServiceUnavailableException.class)
+		assertThatThrownBy(() -> service().send(REGISTER, IP)).isInstanceOf(ServiceUnavailableException.class)
 			.extracting(OtpServiceTests::codeOf)
 			.isEqualTo("SMS_UNAVAILABLE");
-		verify(rateLimiter, never()).tryAcquire(anyString(), anyInt(), any());
+		verify(rateLimiter, never()).tryAcquire(COOLDOWN_KEY, 1, Duration.ofSeconds(60));
+		verify(rateLimiter, never()).tryAcquire(DAILY_KEY, 5, Duration.ofDays(1));
 		assertThat(challenges.saved).isEmpty();
 	}
 
 	@Test
 	void sendNothingAnswersTheSameWayAndAppliesTheSameLimitsWithoutTexting() {
-		OtpChallengeIssued issued = service().sendNothing(REGISTER);
+		OtpChallengeIssued issued = service().sendNothing(REGISTER, IP);
 
 		assertThat(issued.expiresIn()).isEqualTo(Duration.ofSeconds(300));
 		assertThat(issued.resendAfter()).isEqualTo(Duration.ofSeconds(60));
@@ -134,8 +146,24 @@ class OtpServiceTests {
 	}
 
 	@Test
+	void clientOverItsHourlyLimitGetsNoCodeWhetherOrNotTheNumberIsKnown() {
+		when(rateLimiter.tryAcquire(IP_KEY, 20, Duration.ofHours(1))).thenReturn(false);
+		when(rateLimiter.remainingWindow(IP_KEY)).thenReturn(Duration.ofMinutes(12));
+
+		for (ThrowingCallable request : List.<ThrowingCallable>of(() -> service().send(REGISTER, IP),
+				() -> service().sendNothing(REGISTER, IP))) {
+			assertThatThrownBy(request).isInstanceOfSatisfying(RateLimitExceededException.class, ex -> {
+				assertThat(ex.getCode()).isEqualTo("OTP_RATE_LIMITED");
+				assertThat(ex.getRetryAfter()).contains(Duration.ofMinutes(12));
+			});
+		}
+		verifyNoInteractions(smsSender);
+		assertThat(challenges.saved).isEmpty();
+	}
+
+	@Test
 	void rightCodeVerifiesOnceAndRemovesTheChallenge() {
-		UUID challengeId = service().send(REGISTER).challengeId();
+		UUID challengeId = service().send(REGISTER, IP).challengeId();
 
 		service().verify(challengeId, REGISTER, CODE);
 
@@ -146,7 +174,7 @@ class OtpServiceTests {
 
 	@Test
 	void wrongCodeReportsTheRemainingAttempts() {
-		UUID challengeId = service().send(REGISTER).challengeId();
+		UUID challengeId = service().send(REGISTER, IP).challengeId();
 
 		assertThatThrownBy(() -> service().verify(challengeId, REGISTER, "000000"))
 			.isInstanceOfSatisfying(UnprocessableRequestException.class, ex -> {
@@ -158,7 +186,7 @@ class OtpServiceTests {
 
 	@Test
 	void fifthWrongCodeCancelsTheChallenge() {
-		UUID challengeId = service().send(REGISTER).challengeId();
+		UUID challengeId = service().send(REGISTER, IP).challengeId();
 		for (int attempt = 1; attempt < 5; attempt++) {
 			assertThatThrownBy(() -> service().verify(challengeId, REGISTER, "000000"))
 				.extracting(OtpServiceTests::codeOf)
@@ -180,7 +208,7 @@ class OtpServiceTests {
 
 	@Test
 	void codeIsRejectedOnceItsLifetimeEnds() {
-		UUID challengeId = service().send(REGISTER).challengeId();
+		UUID challengeId = service().send(REGISTER, IP).challengeId();
 		OtpService later = new OtpService(challenges, smsSender, digits -> CODE, rateLimiter,
 				IdentityParametersFixture.seeded(), IdentityParametersFixture.PROPERTIES,
 				Clock.fixed(NOW.plusSeconds(300), ZoneOffset.UTC));

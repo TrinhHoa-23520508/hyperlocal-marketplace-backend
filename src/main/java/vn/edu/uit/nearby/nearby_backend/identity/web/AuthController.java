@@ -62,11 +62,14 @@ public class AuthController {
 	@ResponseStatus(HttpStatus.ACCEPTED)
 	@ApiResponse(responseCode = "400", description = "INVALID_PHONE: not a Vietnamese mobile number")
 	@ApiResponse(responseCode = "429",
-			description = "OTP_RATE_LIMITED: inside the 60 s resend interval or over 5 codes per day; see Retry-After")
+			description = "OTP_RATE_LIMITED: inside the 60 s resend interval, over 5 codes per day or over 20 codes per hour "
+					+ "from this IP; see Retry-After")
 	@ApiResponse(responseCode = "503",
 			description = "SMS_UNAVAILABLE: the SMS gateway failed; the daily quota is not used")
-	public OtpChallengeResponse sendRegistrationCode(@Valid @RequestBody SendOtpRequest request) {
-		return OtpChallengeResponse.from(registrationService.sendRegistrationCode(request.phone()));
+	public OtpChallengeResponse sendRegistrationCode(@Valid @RequestBody SendOtpRequest request,
+			HttpServletRequest http) {
+		return OtpChallengeResponse
+			.from(registrationService.sendRegistrationCode(request.phone(), http.getRemoteAddr()));
 	}
 
 	@Operation(summary = "Register with the phone number, the SMS code and the accepted policies (FR-ID-01)")
@@ -121,10 +124,13 @@ public class AuthController {
 	@PostMapping("/password/forgot")
 	@ResponseStatus(HttpStatus.ACCEPTED)
 	@ApiResponse(responseCode = "400", description = "INVALID_PHONE")
-	@ApiResponse(responseCode = "429", description = "OTP_RATE_LIMITED; see Retry-After")
+	@ApiResponse(responseCode = "429",
+			description = "OTP_RATE_LIMITED (same limits as the registration code); see Retry-After")
 	@ApiResponse(responseCode = "503", description = "SMS_UNAVAILABLE")
-	public PasswordResetStartedResponse forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
-		return PasswordResetStartedResponse.from(passwordResetService.requestReset(request.identifier()));
+	public PasswordResetStartedResponse forgotPassword(@Valid @RequestBody ForgotPasswordRequest request,
+			HttpServletRequest http) {
+		return PasswordResetStartedResponse
+			.from(passwordResetService.requestReset(request.identifier(), http.getRemoteAddr()));
 	}
 
 	@Operation(summary = "Exchange the SMS reset code for a single-use reset token (FR-ID-07)")

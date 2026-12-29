@@ -75,8 +75,8 @@ public class RegistrationServiceImpl implements RegistrationService {
 	}
 
 	@Override
-	public OtpChallengeIssued sendRegistrationCode(String phone) {
-		return otp.send(new OtpTarget(PhoneNumber.of(phone), OtpPurpose.REGISTER));
+	public OtpChallengeIssued sendRegistrationCode(String phone, String clientIp) {
+		return otp.send(new OtpTarget(PhoneNumber.of(phone), OtpPurpose.REGISTER), clientIp);
 	}
 
 	@Override

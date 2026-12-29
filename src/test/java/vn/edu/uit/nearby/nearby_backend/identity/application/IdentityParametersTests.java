@@ -31,6 +31,7 @@ class IdentityParametersTests {
 		assertThat(parameters.accountEmailsPerHour()).isEqualTo(5);
 		assertThat(parameters.imageMaxBytes()).isEqualTo(5L * 1024 * 1024);
 		assertThat(parameters.loginMaxFailedAttemptsPerIp()).isEqualTo(20);
+		assertThat(parameters.otpMaxPerHourPerIp()).isEqualTo(20);
 	}
 
 	@Test

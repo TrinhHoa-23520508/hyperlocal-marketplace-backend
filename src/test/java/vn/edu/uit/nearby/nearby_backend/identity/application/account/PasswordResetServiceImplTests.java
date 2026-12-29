@@ -52,6 +52,8 @@ class PasswordResetServiceImplTests {
 	private static final OtpChallengeIssued ISSUED = new OtpChallengeIssued(CHALLENGE_ID, Duration.ofMinutes(5),
 			Duration.ofMinutes(1));
 
+	private static final String IP = "203.0.113.7";
+
 	@Mock
 	UserRepository users;
 
@@ -78,19 +80,19 @@ class PasswordResetServiceImplTests {
 	@Test
 	void registeredNumberReceivesAResetCode() {
 		when(users.existsByPhoneE164(UserFixtures.PHONE)).thenReturn(true);
-		when(otp.send(RESET)).thenReturn(ISSUED);
+		when(otp.send(RESET, IP)).thenReturn(ISSUED);
 
-		assertThat(service().requestReset("0912345678")).contains(ISSUED);
-		verify(otp, never()).sendNothing(any());
+		assertThat(service().requestReset("0912345678", IP)).contains(ISSUED);
+		verify(otp, never()).sendNothing(any(), any());
 	}
 
 	@Test
 	void unknownNumberGetsTheSameAnswerButNoSms() {
 		when(users.existsByPhoneE164(UserFixtures.PHONE)).thenReturn(false);
-		when(otp.sendNothing(RESET)).thenReturn(ISSUED);
+		when(otp.sendNothing(RESET, IP)).thenReturn(ISSUED);
 
-		assertThat(service().requestReset("0912345678")).contains(ISSUED);
-		verify(otp, never()).send(any());
+		assertThat(service().requestReset("0912345678", IP)).contains(ISSUED);
+		verify(otp, never()).send(any(), any());
 	}
 
 	@Test
@@ -98,7 +100,7 @@ class PasswordResetServiceImplTests {
 		User user = UserFixtures.userWithVerifiedEmail();
 		when(users.findByEmail(UserFixtures.EMAIL)).thenReturn(Optional.of(user));
 
-		assertThat(service().requestReset("An.Nguyen@example.com")).isEmpty();
+		assertThat(service().requestReset("An.Nguyen@example.com", IP)).isEmpty();
 		verify(emails).sendPasswordReset(user, EmailAddress.of(UserFixtures.EMAIL));
 	}
 
@@ -106,7 +108,7 @@ class PasswordResetServiceImplTests {
 	void unverifiedEmailReceivesNothing() {
 		when(users.findByEmail(UserFixtures.EMAIL)).thenReturn(Optional.of(UserFixtures.userWithUnverifiedEmail()));
 
-		assertThat(service().requestReset(UserFixtures.EMAIL)).isEmpty();
+		assertThat(service().requestReset(UserFixtures.EMAIL, IP)).isEmpty();
 		verifyNoInteractions(emails);
 	}
 

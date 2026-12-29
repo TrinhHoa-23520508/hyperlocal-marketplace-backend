@@ -105,6 +105,7 @@ The phone number (E.164, `+84` and 9 digits) is the login identifier. An email a
 | Wrong entries per code | `otp.max_attempts` = 5; the 5th wrong entry cancels the code |
 | Resend interval (same number, same purpose) | `otp.resend_s` = 60 seconds |
 | Codes per number per day | `otp.max_per_day` = 5 |
+| Codes per client IP per hour, for any number and purpose | `otp.max_per_hour_per_ip` = 20; a request already refused by the limits of its number is not counted |
 
 | Status | Code | When |
 |---|---|---|
@@ -112,7 +113,7 @@ The phone number (E.164, `+84` and 9 digits) is the login identifier. An email a
 | 422 | `OTP_INVALID` | Wrong code; `remainingAttempts` tells how many tries are left |
 | 422 | `OTP_EXPIRED` | The code expired, was already used or never existed |
 | 422 | `OTP_ATTEMPTS_EXCEEDED` | Too many wrong codes; request a new one |
-| 429 | `OTP_RATE_LIMITED` | Inside the resend interval or over the daily quota; `Retry-After` header |
+| 429 | `OTP_RATE_LIMITED` | Inside the resend interval, over the daily quota of the number or over the hourly limit of the client IP; `Retry-After` header |
 | 503 | `SMS_UNAVAILABLE` | The SMS gateway failed; the quota is not used up |
 
 ---
@@ -768,4 +769,5 @@ Module public API for the trading gate (FR-ID-20):
 | `consent.location_terms_version` | 1.0 | Current location consent terms |
 | `consent.terms_version` / `consent.privacy_version` | 1.0 | Current Terms and Privacy Policy versions accepted at registration |
 | `otp.ttl_s` / `otp.max_attempts` / `otp.resend_s` / `otp.max_per_day` | 300 / 5 / 60 / 5 | SMS one-time codes |
+| `otp.max_per_hour_per_ip` | 20 | SMS one-time codes per client IP |
 | `image.max_bytes` | 5242880 | Avatar size limit |

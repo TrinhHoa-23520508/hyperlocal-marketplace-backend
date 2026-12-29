@@ -629,8 +629,8 @@ paths:
                 $ref: "#/components/schemas/Problem"
         "409":
           description: "TRANSACTION_NOT_ACCEPTED | VERSION_CONFLICT: currentVersion\
-            \ | PAYMENT_ALREADY_INITIATED: a Safe Payment is PENDING or held, paymentId\
-            \ | PAYMENT_METHOD_UNAVAILABLE: reason (FREE_ITEM, SELLER_HAS_NO_PAYOUT_ACCOUNT,\
+            \ | PAYMENT_ALREADY_INITIATED: a Safe Payment is PENDING or held,\
+            \ or the seller confirmed the transfer, paymentId | PAYMENT_METHOD_UNAVAILABLE: reason (FREE_ITEM, SELLER_HAS_NO_PAYOUT_ACCOUNT,\
             \ NO_PROVIDER_AVAILABLE)"
           content:
             application/problem+json:
@@ -3245,8 +3245,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "429":
-          description: "OTP_RATE_LIMITED: inside the 60 s resend interval or over\
-            \ 5 codes per day; see Retry-After"
+          description: "OTP_RATE_LIMITED: inside the 60 s resend interval, over 5\
+            \ codes per day or over 20 codes per hour from this IP; see Retry-After"
           content:
             application/problem+json:
               schema:
@@ -3389,7 +3389,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "429":
-          description: OTP_RATE_LIMITED; see Retry-After
+          description: OTP_RATE_LIMITED (same limits as the registration code); see Retry-After
           content:
             application/problem+json:
               schema:

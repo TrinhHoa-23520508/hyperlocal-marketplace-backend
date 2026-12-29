@@ -39,6 +39,8 @@ public class IdentityParameters {
 
 	private static final String OTP_MAX_PER_DAY = "otp.max_per_day";
 
+	private static final String OTP_MAX_PER_HOUR_PER_IP = "otp.max_per_hour_per_ip";
+
 	private static final String IMAGE_MAX_BYTES = "image.max_bytes";
 
 	private static final String LOGIN_MAX_FAILED_PER_IP = "auth.login_max_failed_per_ip";
@@ -99,6 +101,10 @@ public class IdentityParameters {
 		return new OtpPolicy(Duration.ofSeconds(parameters.getInt(OTP_TTL_SECONDS)),
 				parameters.getInt(OTP_MAX_ATTEMPTS), Duration.ofSeconds(parameters.getInt(OTP_RESEND_SECONDS)),
 				parameters.getInt(OTP_MAX_PER_DAY));
+	}
+
+	public int otpMaxPerHourPerIp() {
+		return parameters.getInt(OTP_MAX_PER_HOUR_PER_IP);
 	}
 
 	public long imageMaxBytes() {

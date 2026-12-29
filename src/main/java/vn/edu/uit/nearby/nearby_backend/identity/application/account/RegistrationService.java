@@ -13,7 +13,7 @@ public interface RegistrationService {
 	 * registered: that is revealed only after the code is verified.
 	 * @throws InvalidRequestException {@code INVALID_PHONE}
 	 */
-	OtpChallengeIssued sendRegistrationCode(String phone);
+	OtpChallengeIssued sendRegistrationCode(String phone, String clientIp);
 
 	/**
 	 * Creates an ACTIVE account with a verified phone number, records the TERMS and
