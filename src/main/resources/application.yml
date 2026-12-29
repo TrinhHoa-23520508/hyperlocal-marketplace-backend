@@ -135,6 +135,8 @@ app:
     # Comma-separated browser origins, e.g. the admin console. Empty = CORS off.
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
   security:
+    # The Dockerfile sets this to false: the image refuses the sample secrets of this repository.
+    sample-secrets-allowed: ${SAMPLE_SECRETS_ALLOWED:true}
     jwt:
       secret: ${JWT_SECRET:local-dev-secret-change-me-please-32b+}
       issuer: ${JWT_ISSUER:nearby-backend}
