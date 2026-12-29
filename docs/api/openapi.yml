@@ -3716,7 +3716,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "409":
-          description: "INVALID_APPOINTMENT_STATE: only a PROPOSED one | TRANSACTION_NOT_ACCEPTED"
+          description: "INVALID_APPOINTMENT_STATE: only a PROPOSED or CONFIRMED one (C-15) | TRANSACTION_NOT_ACCEPTED"
           content:
             application/problem+json:
               schema:
@@ -9148,7 +9148,7 @@ components:
           items:
             type: string
             format: uuid
-          maxItems: 3
+          maxItems: 5
           minItems: 0
       required:
       - description
@@ -9249,7 +9249,7 @@ components:
           items:
             type: string
             format: uuid
-          maxItems: 3
+          maxItems: 5
           minItems: 0
     OpenConversationRequest:
       type: object

@@ -81,7 +81,8 @@ public class DisputeService {
 
 	static final String IMAGE = "IMAGE";
 
-	static final int MAX_EVIDENCE_IMAGES = 3;
+	/** C-27: at most 5 evidence images on a dispute and on each added evidence. */
+	static final int MAX_EVIDENCE_IMAGES = 5;
 
 	private static final String STATUS = "status";
 
